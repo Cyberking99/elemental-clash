@@ -61,14 +61,14 @@ function FighterFaceOffPanel({
 
   return (
     <div
-      className={`relative flex items-center gap-4 overflow-hidden rounded-xl border bg-gradient-to-b bg-zinc-950/80 p-4 backdrop-blur-md ${ELEMENT_AURA[character.element]} ${
+      className={`relative flex items-center gap-3.5 overflow-hidden rounded-xl border bg-gradient-to-b bg-zinc-950/65 p-3.5 backdrop-blur-sm ${ELEMENT_AURA[character.element]} ${
         alignRight ? "flex-row-reverse text-right" : "text-left"
       }`}
     >
       {/* Towering Face-Off Portrait (mirrored for P2 so fighters stare each other down) */}
       <div className="relative shrink-0">
         <div
-          className={`h-36 w-32 sm:h-48 sm:w-44 overflow-hidden rounded-lg border border-amber-500/30 bg-gradient-to-t from-black via-zinc-900/90 to-zinc-950 shadow-2xl`}
+          className="h-32 w-28 sm:h-40 sm:w-36 overflow-hidden rounded-lg border border-amber-500/35 bg-gradient-to-t from-black/90 via-zinc-900/75 to-zinc-950/75 shadow-2xl"
         >
           {portraitUrl && (
             <img
@@ -183,7 +183,7 @@ export function CharacterSelectOverlay() {
   }, [selectCharacter, setSelectedStage]);
 
   return (
-    <div className="fixed inset-0 flex flex-col justify-between bg-gradient-to-b from-black/80 via-black/45 to-black/90 px-5 py-4 sm:px-9">
+    <div className="fixed inset-0 flex flex-col justify-between bg-gradient-to-b from-black/55 via-transparent to-black/75 px-5 py-4 sm:px-9">
       {/* Top Burnished Gold MK Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-3">
         <button
@@ -247,8 +247,8 @@ export function CharacterSelectOverlay() {
         </div>
       </div>
 
-      {/* Center MK Face-Off Stage: P1  [VS + Stage]  P2 */}
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-4 lg:grid-cols-11">
+      {/* Center MK Face-Off Stage: P1  [VS + Chosen Arena]  P2 */}
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <FighterFaceOffPanel
             slotLabel={isSolo ? "YOU · P1" : "P1"}
@@ -257,16 +257,21 @@ export function CharacterSelectOverlay() {
           />
         </div>
 
-        {/* Center Forged VS Medallion */}
-        <div className="hidden lg:flex lg:col-span-1 flex-col items-center justify-center gap-2">
-          <div className="flex h-16 w-16 rotate-45 items-center justify-center border-2 border-amber-400 bg-zinc-950 shadow-[0_0_28px_rgba(251,191,36,0.45)]">
+        {/* Center Forged VS Medallion + Live Chosen Arena Tag */}
+        <div className="hidden lg:flex lg:col-span-2 flex-col items-center justify-center gap-2.5">
+          <div className="flex h-16 w-16 rotate-45 items-center justify-center border-2 border-amber-400 bg-zinc-950/90 shadow-[0_0_28px_rgba(251,191,36,0.5)]">
             <span className="-rotate-45 bg-gradient-to-b from-amber-100 to-orange-500 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
               VS
             </span>
           </div>
-          <span className="mt-1 text-center text-[10px] font-black uppercase tracking-[0.2em] text-amber-300/80">
-            {activeStage.name}
-          </span>
+          <div className="mt-1 rounded border border-amber-400/40 bg-zinc-950/75 px-3 py-1 text-center backdrop-blur-sm">
+            <div className="text-[9px] font-bold uppercase tracking-[0.26em] text-amber-400/90">
+              Arena
+            </div>
+            <div className="text-[11px] font-black uppercase tracking-[0.14em] text-white">
+              {activeStage.name}
+            </div>
+          </div>
         </div>
 
         <div className="lg:col-span-5">

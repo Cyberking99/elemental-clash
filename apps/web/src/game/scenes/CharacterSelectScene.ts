@@ -2,23 +2,37 @@ import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
+import { getArenaStage, type StageId } from "../rendering/stages.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 export class CharacterSelectScene extends Phaser.Scene {
   private unsubscribeStart: (() => void) | null = null;
   private unsubscribeMenu: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
+  private unsubscribeStage: (() => void) | null = null;
+
+  private stageLayer: Phaser.GameObjects.Container | null = null;
+  private renderedStageId: StageId | null = null;
 
   constructor() {
     super({ key: "CharacterSelectScene" });
   }
 
   create(): void {
-    const { audioMuted, audioVolume } = useAppStore.getState();
+    const { audioMuted, audioVolume, selectedStage } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("menu");
 
-    this.drawBackdrop();
+    this.stageLayer = this.add.container(0, 0).setDepth(0);
+    this.renderSelectedStage(selectedStage, false);
+
+    this.unsubscribeStage = useAppStore.subscribe((state) => {
+      if (state.selectedStage !== this.renderedStageId) {
+        audio.playUiSelect();
+        this.renderSelectedStage(state.selectedStage, true);
+      }
+    });
+
     gameBridge.emit("scene-changed", { scene: "CharacterSelectScene" });
 
     this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
@@ -39,33 +53,73 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.cleanup());
   }
 
-  private drawBackdrop(): void {
-    if (this.textures.exists("arena-sanctuary-bg")) {
-      this.add
-        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, "arena-sanctuary-bg")
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT)
-        .setTint(0x94a3b8);
+  private renderSelectedStage(stageId: StageId, animate: boolean): void {
+    if (!this.stageLayer) return;
+    this.renderedStageId = stageId;
+    this.stageLayer.removeAll(true);
 
-      const scrim = this.add.graphics();
-      scrim.fillGradientStyle(0x020617, 0x020617, 0x070b14, 0x020617, 0.76, 0.76, 0.72, 0.8);
-      scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    const stage = getArenaStage(stageId);
+
+    if (this.textures.exists(stage.bgTextureKey)) {
+      const bg = this.add
+        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey)
+        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      this.stageLayer.add(bg);
     } else {
-      const bg = this.add.graphics();
-      bg.fillGradientStyle(0x070b14, 0x0b1224, 0x17142b, 0x0c1726, 1);
-      bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      const fallback = this.add.graphics();
+      fallback.fillGradientStyle(0x070b14, 0x0b1224, 0x17142b, 0x0c1726, 1);
+      fallback.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      this.stageLayer.add(fallback);
     }
 
-    // Subtle 4-element ambient glow pillars behind the React selection cards
-    const accents = [0xf97316, 0x38bdf8, 0x84cc16, 0xe2e8f0];
-    const glow = this.add.graphics();
-    accents.forEach((color, idx) => {
-      const x = 320 + idx * 425;
-      glow.fillStyle(color, 0.08);
-      glow.fillCircle(x, 520, 190);
-    });
+    // Showcase each stage's signature Meshy 3D elemental shrine props along the arena flanks
+    const propY = 825;
+    if (this.textures.exists(stage.leftProp.textureKey)) {
+      const leftGlow = this.add
+        .circle(135, propY - 140, 120, stage.leftProp.outerGlowColor, 0.22)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const leftProp = this.add
+        .image(135, propY, stage.leftProp.textureKey)
+        .setOrigin(0.5, 0.96)
+        .setScale(stage.leftProp.scale * 0.92);
+      this.stageLayer.add([leftGlow, leftProp]);
+    }
+
+    if (this.textures.exists(stage.rightProp.textureKey)) {
+      const rightGlow = this.add
+        .circle(GAME_DESIGN_WIDTH - 135, propY - 140, 120, stage.rightProp.outerGlowColor, 0.22)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const rightProp = this.add
+        .image(GAME_DESIGN_WIDTH - 135, propY, stage.rightProp.textureKey)
+        .setOrigin(0.5, 0.96)
+        .setScale(stage.rightProp.scale * 0.92);
+      this.stageLayer.add([rightGlow, rightProp]);
+    }
+
+    // Very light edge-only vignette so the center arena scenery stays bright and unmistakable
+    const vignette = this.add.graphics();
+    vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0.45, 0.45, 0, 0);
+    vignette.fillRect(0, 0, GAME_DESIGN_WIDTH, 220);
+    vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0, 0, 0.65, 0.65);
+    vignette.fillRect(0, GAME_DESIGN_HEIGHT - 280, GAME_DESIGN_WIDTH, 280);
+    this.stageLayer.add(vignette);
+
+    if (animate) {
+      this.stageLayer.setAlpha(0.45);
+      this.tweens.add({
+        targets: this.stageLayer,
+        alpha: 1,
+        duration: 220,
+        ease: "Cubic.Out",
+      });
+    }
   }
 
   private cleanup(): void {
+    if (this.unsubscribeStage) {
+      this.unsubscribeStage();
+      this.unsubscribeStage = null;
+    }
     if (this.unsubscribeStart) {
       this.unsubscribeStart();
       this.unsubscribeStart = null;
@@ -78,5 +132,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.unsubscribeAudio();
       this.unsubscribeAudio = null;
     }
+    this.stageLayer = null;
+    this.renderedStageId = null;
   }
 }

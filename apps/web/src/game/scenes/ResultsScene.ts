@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH, type ElementType } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
+import { getArenaStage } from "../rendering/stages.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 const ELEMENT_GLOW: Record<ElementType, number> = {
@@ -23,19 +24,19 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { matchSummary: summary, audioMuted, audioVolume } = useAppStore.getState();
+    const { matchSummary: summary, selectedStage, audioMuted, audioVolume } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("victory");
 
+    const stage = getArenaStage(selectedStage);
     const glow = summary ? ELEMENT_GLOW[summary.winnerElement] : 0xf59e0b;
 
-    if (this.textures.exists("arena-sanctuary-bg")) {
+    if (this.textures.exists(stage.bgTextureKey)) {
       this.add
-        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, "arena-sanctuary-bg")
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT)
-        .setTint(0x94a3b8);
+        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey)
+        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
       const scrim = this.add.graphics();
-      scrim.fillGradientStyle(0x020617, 0x020617, 0x070b14, 0x020617, 0.78, 0.78, 0.72, 0.84);
+      scrim.fillGradientStyle(0x020617, 0x020617, 0x070b14, 0x020617, 0.45, 0.45, 0.55, 0.65);
       scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
     } else {
       const bg = this.add.graphics();

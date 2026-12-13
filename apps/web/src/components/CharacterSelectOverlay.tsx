@@ -9,6 +9,7 @@ import {
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
+import { ARENA_STAGE_LIST } from "../game/rendering/stages.js";
 
 const ELEMENT_BADGE_CLASSES: Record<ElementType, string> = {
   fire: "border-orange-500/60 bg-orange-500/15 text-orange-300",
@@ -111,9 +112,11 @@ export function CharacterSelectOverlay() {
   const selected = useAppStore((state) => state.selectedCharacters);
   const gameMode = useAppStore((state) => state.gameMode);
   const cpuDifficulty = useAppStore((state) => state.cpuDifficulty);
+  const selectedStage = useAppStore((state) => state.selectedStage);
   const selectCharacter = useAppStore((state) => state.selectCharacter);
   const setGameMode = useAppStore((state) => state.setGameMode);
   const setCpuDifficulty = useAppStore((state) => state.setCpuDifficulty);
+  const setSelectedStage = useAppStore((state) => state.setSelectedStage);
 
   const isSolo = gameMode === "solo";
   const p1Char = getCharacterDefinition(selected.p1);
@@ -141,6 +144,12 @@ export function CharacterSelectOverlay() {
       } else if (event.code === "ArrowRight") {
         event.preventDefault();
         cycle("p2", 1);
+      } else if (event.code === "Tab") {
+        event.preventDefault();
+        const currentStage = useAppStore.getState().selectedStage;
+        const stageIds = ARENA_STAGE_LIST.map((s) => s.id);
+        const nextStage = stageIds[(stageIds.indexOf(currentStage) + 1) % stageIds.length]!;
+        setSelectedStage(nextStage);
       } else if (event.code === "Enter") {
         event.preventDefault();
         gameBridge.emit("start-local-match", undefined);
@@ -152,7 +161,7 @@ export function CharacterSelectOverlay() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectCharacter]);
+  }, [selectCharacter, setSelectedStage]);
 
   return (
     <div className="fixed inset-0 flex flex-col justify-between px-6 py-5 sm:px-10">
@@ -279,20 +288,59 @@ export function CharacterSelectOverlay() {
           })}
         </div>
 
-        <div className="mt-4 flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => gameBridge.emit("start-local-match", undefined)}
-            className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-400 to-sky-400 px-10 py-3.5 text-base font-black uppercase tracking-widest text-slate-950 shadow-[0_0_32px_rgba(245,158,11,0.38)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
-          >
-            Start Battle · Enter
-          </button>
-          <p className="text-[11px] text-slate-400">
-            {isSolo ? "Your fighter" : "P1"}:{" "}
-            <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">A/D</kbd> ·{" "}
-            {isSolo ? "CPU fighter" : "P2"}:{" "}
-            <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">←/→</kbd> · Or click cards directly
-          </p>
+        {/* Selectable Arena Stages + Start Battle */}
+        <div className="mt-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
+              Arena
+            </span>
+            <div className="flex gap-2">
+              {ARENA_STAGE_LIST.map((stage) => {
+                const active = selectedStage === stage.id;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => setSelectedStage(stage.id)}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition ${
+                      active
+                        ? "border-amber-400 bg-amber-400/15 shadow-[0_0_16px_rgba(251,191,36,0.28)]"
+                        : "border-slate-700/80 bg-slate-900/80 hover:border-slate-500"
+                    }`}
+                  >
+                    <img
+                      src={stage.bgAssetPath}
+                      alt={stage.name}
+                      className="h-9 w-16 rounded object-cover border border-slate-700/80"
+                    />
+                    <div className="pr-1">
+                      <div className="text-xs font-extrabold text-white leading-tight">
+                        {stage.name}
+                      </div>
+                      <div className="text-[10px] font-semibold text-amber-300/90">
+                        {stage.elementsTag}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center sm:items-end gap-1">
+            <button
+              type="button"
+              onClick={() => gameBridge.emit("start-local-match", undefined)}
+              className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-400 to-sky-400 px-8 py-2.5 text-sm sm:text-base font-black uppercase tracking-widest text-slate-950 shadow-[0_0_28px_rgba(245,158,11,0.38)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
+            >
+              Start Battle · Enter
+            </button>
+            <p className="text-[10px] text-slate-400">
+              {isSolo ? "You" : "P1"}: <kbd className="rounded bg-slate-800 px-1 text-slate-200">A/D</kbd> ·{" "}
+              {isSolo ? "CPU" : "P2"}: <kbd className="rounded bg-slate-800 px-1 text-slate-200">←/→</kbd> ·{" "}
+              Stage: <kbd className="rounded bg-slate-800 px-1 text-slate-200">Tab</kbd>
+            </p>
+          </div>
         </div>
       </div>
     </div>

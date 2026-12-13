@@ -8,6 +8,7 @@ import {
   getFighterTextureKey,
   type FighterSpriteManifest,
 } from "../rendering/fighterSprites.js";
+import { ARENA_STAGE_LIST } from "../rendering/stages.js";
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -49,15 +50,17 @@ export class PreloadScene extends Phaser.Scene {
       );
     });
 
-    // Load 2.5D Elemental Sanctuary arena backdrop & Meshy 3D shrine props
-    if (!this.textures.exists("arena-sanctuary-bg")) {
-      this.load.image("arena-sanctuary-bg", "./assets/arena/sanctuary-bg.webp");
-    }
-    if (!this.textures.exists("arena-prop-fire")) {
-      this.load.image("arena-prop-fire", "./assets/arena/fire-brazier.webp");
-    }
-    if (!this.textures.exists("arena-prop-water")) {
-      this.load.image("arena-prop-water", "./assets/arena/water-pillar.webp");
+    // Load all selectable 2.5D arena backdrops & Meshy 3D shrine props
+    for (const stage of ARENA_STAGE_LIST) {
+      if (!this.textures.exists(stage.bgTextureKey)) {
+        this.load.image(stage.bgTextureKey, stage.bgAssetPath);
+      }
+      if (!this.textures.exists(stage.leftProp.textureKey)) {
+        this.load.image(stage.leftProp.textureKey, stage.leftProp.assetPath);
+      }
+      if (!this.textures.exists(stage.rightProp.textureKey)) {
+        this.load.image(stage.rightProp.textureKey, stage.rightProp.assetPath);
+      }
     }
 
     // Load all baked Meshy 2.5D fighter sprite sheets

@@ -11,6 +11,7 @@ import {
   type TwoPlayerKeyBindings,
 } from "@elemental-clash/shared";
 import type { CharacterId } from "@elemental-clash/game-core";
+import type { StageId } from "../game/rendering/stages.js";
 import type { PlatformPlayerInfo } from "../platform/opengame.js";
 
 const STORAGE_KEY = "elemental-clash-settings-v1";
@@ -52,6 +53,7 @@ interface AppUiState {
   audioVolume: number;
   gameMode: GameMode;
   cpuDifficulty: CpuDifficulty;
+  selectedStage: StageId;
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
   platformPlayer: PlatformPlayerInfo | null;
@@ -65,6 +67,7 @@ interface AppUiState {
   setAudioVolume: (volume: number) => void;
   setGameMode: (mode: GameMode) => void;
   setCpuDifficulty: (difficulty: CpuDifficulty) => void;
+  setSelectedStage: (stage: StageId) => void;
   rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
   resetKeyBindings: () => TwoPlayerKeyBindings;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
@@ -85,6 +88,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   audioVolume: initialPersisted.audioVolume ?? 0.7,
   gameMode: "solo",
   cpuDifficulty: "normal",
+  selectedStage: "sanctuary",
   selectedCharacters: {
     p1: "kael",
     p2: "mira",
@@ -114,6 +118,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   setAudioMuted: (audioMuted) => set({ audioMuted }),
   setGameMode: (gameMode) => set({ gameMode }),
   setCpuDifficulty: (cpuDifficulty) => set({ cpuDifficulty }),
+  setSelectedStage: (selectedStage) => set({ selectedStage }),
   setAudioVolume: (volume) =>
     set((state) => {
       const clamped = Math.max(0, Math.min(1, volume));

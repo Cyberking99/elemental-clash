@@ -31,6 +31,7 @@ const ELEMENT_HUD_THEMES: Record<ElementType, ElementHudTheme> = {
  */
 export class HUDSystem {
   private readonly graphics: Phaser.GameObjects.Graphics;
+  private readonly bannerGraphics: Phaser.GameObjects.Graphics;
   private readonly p1NameText: Phaser.GameObjects.Text;
   private readonly p2NameText: Phaser.GameObjects.Text;
   private readonly p1HpText: Phaser.GameObjects.Text;
@@ -52,7 +53,10 @@ export class HUDSystem {
   };
   private fightFlashMs = 0;
   private ultimateBannerText = "";
+  private ultimateBannerElement: ElementType = "fire";
   private ultimateBannerMs = 0;
+  private lastBannerHeadline = "";
+  private bannerPopMs = 0;
 
   private readonly barWidth = 680;
   private readonly barHeight = 32;
@@ -68,6 +72,7 @@ export class HUDSystem {
     p2LabelTag: string = "P2",
   ) {
     this.graphics = scene.add.graphics().setDepth(500).setScrollFactor(0);
+    this.bannerGraphics = scene.add.graphics().setDepth(515).setScrollFactor(0);
     const [p1, p2] = initialWorld.fighters;
     this.p1TrailHealth = p1.maxHealth;
     this.p2TrailHealth = p2.maxHealth;
@@ -249,6 +254,9 @@ export class HUDSystem {
     this.combos.p2 = { count: 0, timerMs: 0 };
     this.fightFlashMs = 0;
     this.ultimateBannerMs = 0;
+    this.lastBannerHeadline = "";
+    this.bannerPopMs = 0;
+    this.bannerGraphics.clear();
     this.p1ComboText.setAlpha(0);
     this.p2ComboText.setAlpha(0);
     this.centerBannerText.setAlpha(0);
@@ -268,7 +276,8 @@ export class HUDSystem {
         this.fightFlashMs = 700;
       } else if (event.kind === "ultimate-activated") {
         this.ultimateBannerText = `${event.attackName.toUpperCase()}!`;
-        this.ultimateBannerMs = 950;
+        this.ultimateBannerElement = event.element;
+        this.ultimateBannerMs = 1050;
       }
     }
 
@@ -289,14 +298,14 @@ export class HUDSystem {
 
     this.p1EnergyText.setText(
       p1.energy >= 100
-        ? "ENERGY 100 · ULTIMATE READY [SPACE]"
+        ? "ENERGY 100 · ★ ULTIMATE READY ★"
         : p1.energy >= 20
           ? `ENERGY ${p1.energy} · SPECIAL READY`
           : `ENERGY ${p1.energy}`,
     );
     this.p2EnergyText.setText(
       p2.energy >= 100
-        ? "[RCTRL] ULTIMATE READY · 100 ENERGY"
+        ? "★ ULTIMATE READY ★ · 100 ENERGY"
         : p2.energy >= 20
           ? `SPECIAL READY · ${p2.energy} ENERGY`
           : `${p2.energy} ENERGY`,
@@ -314,6 +323,7 @@ export class HUDSystem {
 
   destroy(): void {
     this.graphics.destroy();
+    this.bannerGraphics.destroy();
     this.p1NameText.destroy();
     this.p2NameText.destroy();
     this.p1HpText.destroy();
@@ -335,61 +345,112 @@ export class HUDSystem {
     if (this.ultimateBannerMs > 0) {
       this.ultimateBannerMs = Math.max(0, this.ultimateBannerMs - deltaMs);
     }
+    if (this.bannerPopMs > 0) {
+      this.bannerPopMs = Math.max(0, this.bannerPopMs - deltaMs);
+    }
+
+    let headline = "";
+    let subline = "";
+    let headlineColor = "#fef08a";
+    let accentColor = 0xf59e0b;
+    let alpha = 0;
 
     if (world.roundPhase === "COUNTDOWN") {
       const elapsed = ROUND_COUNTDOWN_FRAMES - world.roundPhaseFrames;
       const showReady = elapsed >= ROUND_COUNTDOWN_FRAMES * 0.55;
-      this.centerBannerText.setText(showReady ? "READY" : `ROUND ${world.roundNumber}`);
-      this.centerBannerText.setColor("#fef08a");
-      this.centerBannerText.setAlpha(1);
-      this.centerSubBannerText.setText("FIRST TO 2 ROUNDS");
-      this.centerSubBannerText.setAlpha(0.9);
-      return;
-    }
-
-    if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
-      const headline =
+      const isFinalRound =
+        world.roundsWon.p1 === world.roundsToWin - 1 &&
+        world.roundsWon.p2 === world.roundsToWin - 1;
+      headline = showReady ? "READY..." : isFinalRound ? "FINAL ROUND" : `ROUND ${world.roundNumber}`;
+      subline = isFinalRound ? "DECIDING CLASH · WINNER TAKES ALL" : "FIRST TO 2 ROUNDS";
+      headlineColor = isFinalRound && !showReady ? "#fb923c" : "#fef08a";
+      accentColor = isFinalRound ? 0xf97316 : 0xfbbf24;
+      alpha = 1;
+    } else if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
+      headline =
         world.lastRoundEndReason === "time-over"
           ? "TIME OVER!"
           : world.lastRoundEndReason === "double-ko"
-            ? "DOUBLE KO!"
+            ? "DOUBLE K.O.!"
             : world.roundPhase === "MATCH_OVER"
-              ? "MATCH KO!"
+              ? "FINISH!"
               : "K.O.!";
-      const winnerLabel =
-        world.lastRoundWinner === "draw"
-          ? "ROUND DRAW"
-          : world.lastRoundWinner === "p1"
-            ? `${world.fighters[0].name.toUpperCase()} WINS ${world.roundPhase === "MATCH_OVER" ? "THE MATCH!" : `ROUND ${world.roundNumber}`}`
-            : `${world.fighters[1].name.toUpperCase()} WINS ${world.roundPhase === "MATCH_OVER" ? "THE MATCH!" : `ROUND ${world.roundNumber}`}`;
 
-      this.centerBannerText.setText(headline);
-      this.centerBannerText.setColor("#fbbf24");
-      this.centerBannerText.setAlpha(1);
-      this.centerSubBannerText.setText(winnerLabel);
-      this.centerSubBannerText.setAlpha(1);
-      return;
+      if (world.lastRoundWinner === "draw") {
+        subline = "ROUND DRAW";
+        accentColor = 0x94a3b8;
+      } else {
+        const winner = world.fighters[world.lastRoundWinner === "p1" ? 0 : 1];
+        const isPerfect = winner.health === winner.maxHealth;
+        const winPhrase =
+          world.roundPhase === "MATCH_OVER"
+            ? `${winner.name.toUpperCase()} WINS THE MATCH!`
+            : `${winner.name.toUpperCase()} TAKES ROUND ${world.roundNumber}`;
+        subline = isPerfect ? `★ PERFECT! · ${winPhrase} ★` : winPhrase;
+        accentColor = ELEMENT_HUD_THEMES[winner.element].barColor;
+      }
+      headlineColor = "#fde047";
+      alpha = 1;
+    } else if (this.ultimateBannerMs > 0) {
+      headline = this.ultimateBannerText;
+      subline = "★ ELEMENTAL ULTIMATE ★";
+      const theme = ELEMENT_HUD_THEMES[this.ultimateBannerElement];
+      headlineColor = theme.labelColor;
+      accentColor = theme.barColor;
+      alpha = Math.min(1, this.ultimateBannerMs / 300);
+    } else if (this.fightFlashMs > 0) {
+      headline = "FIGHT!";
+      subline = "";
+      headlineColor = "#fb923c";
+      accentColor = 0xf97316;
+      alpha = Math.min(1, this.fightFlashMs / 280);
     }
 
-    if (this.ultimateBannerMs > 0) {
-      this.centerBannerText.setText(this.ultimateBannerText);
-      this.centerBannerText.setColor("#fef08a");
-      this.centerBannerText.setAlpha(Math.min(1, this.ultimateBannerMs / 320));
-      this.centerSubBannerText.setText("ELEMENTAL ULTIMATE");
-      this.centerSubBannerText.setAlpha(Math.min(1, this.ultimateBannerMs / 320));
-      return;
-    }
+    this.bannerGraphics.clear();
 
-    if (this.fightFlashMs > 0) {
-      this.centerBannerText.setText("FIGHT!");
-      this.centerBannerText.setColor("#fb923c");
-      this.centerBannerText.setAlpha(Math.min(1, this.fightFlashMs / 300));
+    if (!headline || alpha <= 0.01) {
+      this.lastBannerHeadline = "";
+      this.centerBannerText.setAlpha(0);
       this.centerSubBannerText.setAlpha(0);
       return;
     }
 
-    this.centerBannerText.setAlpha(0);
-    this.centerSubBannerText.setAlpha(0);
+    // Trigger snappy punch-in scale whenever the banner headline changes
+    if (headline !== this.lastBannerHeadline) {
+      this.lastBannerHeadline = headline;
+      this.bannerPopMs = 210;
+    }
+
+    const popProgress = this.bannerPopMs / 210; // 1 -> 0
+    const punchScale = 1 + popProgress * popProgress * 0.52;
+    const ribbonHeight = subline ? 156 : 118;
+    const ribbonCenterY = subline ? 368 : 344;
+    const ribbonTop = ribbonCenterY - ribbonHeight / 2;
+
+    // Cinematic full-width translucent arcade ribbon with glowing elemental accent edges
+    this.bannerGraphics.fillStyle(0x020617, 0.72 * alpha);
+    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, ribbonHeight);
+    this.bannerGraphics.fillStyle(accentColor, 0.14 * alpha);
+    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, ribbonHeight);
+    this.bannerGraphics.fillStyle(accentColor, 0.92 * alpha);
+    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, 4);
+    this.bannerGraphics.fillRect(0, ribbonTop + ribbonHeight - 4, GAME_DESIGN_WIDTH, 4);
+
+    // Subtle glowing center diamond flare behind headline
+    this.bannerGraphics.fillStyle(accentColor, 0.16 * alpha);
+    this.bannerGraphics.fillEllipse(this.centerX, ribbonCenterY, 560, ribbonHeight * 0.9);
+
+    this.centerBannerText.setText(headline);
+    this.centerBannerText.setColor(headlineColor);
+    this.centerBannerText.setScale(punchScale);
+    this.centerBannerText.setAlpha(alpha);
+
+    if (subline) {
+      this.centerSubBannerText.setText(subline);
+      this.centerSubBannerText.setAlpha(alpha * 0.95);
+    } else {
+      this.centerSubBannerText.setAlpha(0);
+    }
   }
 
   private drawBarsAndPips(world: ArenaWorldState): void {

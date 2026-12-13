@@ -17,21 +17,37 @@ export class CameraSystem {
 
   updateFraming(world: ArenaWorldState, deltaMs: number): void {
     const [p1, p2] = world.fighters;
-    const midX = (p1.transform.x + p2.transform.x) / 2;
-    const maxJump = Math.max(p1.transform.jumpHeight, p2.transform.jumpHeight);
-    const separation = Math.abs(p2.transform.x - p1.transform.x);
+    const isVictory = world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER";
+    const victorSlot = isVictory
+      ? (world.winnerSlot ?? (world.lastRoundWinner !== "draw" ? world.lastRoundWinner : null))
+      : null;
 
-    // Subtle dynamic 2.5D zoom: zooms in slightly for intense close clashes, pulls back at full range
-    const normalizedDist = Phaser.Math.Clamp((separation - 260) / 920, 0, 1);
-    const targetZoom = Phaser.Math.Linear(1.075, 1.0, normalizedDist);
+    let targetZoom: number;
+    let desiredCenterX: number;
+    let desiredCenterY: number;
 
-    const lerp = Math.min(1, (deltaMs / 1000) * 6.5);
+    if (victorSlot) {
+      // Dramatic victory spotlight zoom toward the round/match victor
+      const victor = world.fighters[victorSlot === "p1" ? 0 : 1];
+      targetZoom = 1.12;
+      desiredCenterX = Phaser.Math.Linear(GAME_DESIGN_WIDTH / 2, victor.transform.x, 0.55);
+      desiredCenterY = GAME_DESIGN_HEIGHT / 2 + 12;
+    } else {
+      const midX = (p1.transform.x + p2.transform.x) / 2;
+      const maxJump = Math.max(p1.transform.jumpHeight, p2.transform.jumpHeight);
+      const separation = Math.abs(p2.transform.x - p1.transform.x);
+
+      // Subtle dynamic 2.5D zoom: zooms in slightly for intense close clashes, pulls back at full range
+      const normalizedDist = Phaser.Math.Clamp((separation - 260) / 920, 0, 1);
+      targetZoom = Phaser.Math.Linear(1.075, 1.0, normalizedDist);
+
+      desiredCenterX = Phaser.Math.Linear(GAME_DESIGN_WIDTH / 2, midX, 0.45);
+      desiredCenterY = GAME_DESIGN_HEIGHT / 2 - Math.min(34, maxJump * 0.11);
+    }
+
+    const lerp = Math.min(1, (deltaMs / 1000) * (victorSlot ? 4.5 : 6.5));
     const nextZoom = Phaser.Math.Linear(this.camera.zoom, targetZoom, lerp);
     this.camera.setZoom(nextZoom);
-
-    // Subtle pan toward midpoint while staying safely inside logical bounds
-    const desiredCenterX = Phaser.Math.Linear(GAME_DESIGN_WIDTH / 2, midX, 0.45);
-    const desiredCenterY = GAME_DESIGN_HEIGHT / 2 - Math.min(34, maxJump * 0.11);
 
     const currentCenterX = this.camera.scrollX + GAME_DESIGN_WIDTH / 2;
     const currentCenterY = this.camera.scrollY + GAME_DESIGN_HEIGHT / 2;

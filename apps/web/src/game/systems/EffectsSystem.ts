@@ -217,8 +217,40 @@ export class EffectsSystem {
 
     this.detectFreshAttackSlashes(world);
     this.emitProjectileTrails(world);
+    this.emitVictoryCelebrationParticles(world);
     this.renderEffects(world, deltaMs);
     this.renderDebugBoxes(world);
+  }
+
+  private emitVictoryCelebrationParticles(world: ArenaWorldState): void {
+    if (world.roundPhase !== "ROUND_OVER" && world.roundPhase !== "MATCH_OVER") return;
+    const victorSlot =
+      world.winnerSlot ?? (world.lastRoundWinner !== "draw" ? world.lastRoundWinner : null);
+    if (!victorSlot) return;
+
+    const victor = world.fighters[victorSlot === "p1" ? 0 : 1];
+    if (victor.state === "DEFEATED") return;
+
+    const pal = ELEMENT_PALETTE[victor.element];
+    if (Math.random() < 0.72) {
+      this.pushParticle({
+        x: victor.transform.x + (Math.random() - 0.5) * 150,
+        y: this.arena.groundY - 10 - Math.random() * 60,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -130 - Math.random() * 140,
+        gravity: -45,
+        drag: 0.98,
+        size: 4 + Math.random() * 5,
+        rotation: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 8,
+        ageMs: 0,
+        durationMs: 560 + Math.random() * 340,
+        color: Math.random() < 0.35 ? 0xfbbf24 : pal.primary,
+        coreColor: 0xfef08a,
+        shape: this.shapeForElement(victor.element),
+        additive: victor.element !== "earth",
+      });
+    }
   }
 
   destroy(): void {

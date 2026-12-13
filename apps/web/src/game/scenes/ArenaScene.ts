@@ -45,6 +45,7 @@ export class ArenaScene extends Phaser.Scene {
       keyBindings,
       debugHitboxes,
       selectedCharacters,
+      selectedStage,
       audioMuted,
       audioVolume,
       gameMode,
@@ -65,7 +66,7 @@ export class ArenaScene extends Phaser.Scene {
     );
 
     const initialWorld = this.simulation.getWorld();
-    this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena);
+    this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena, selectedStage);
     this.arenaRenderer.renderStaticBackdrop();
 
     const p2Tag = gameMode === "solo" ? `CPU (${cpuDifficulty.toUpperCase()})` : "P2";
@@ -149,9 +150,15 @@ export class ArenaScene extends Phaser.Scene {
     const inputs = this.inputSystem.sampleInputs();
     const { world, events } = this.simulation.step(delta, inputs);
 
+    const isVictoryPhase =
+      world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER";
+    const victorSlot = isVictoryPhase
+      ? (world.winnerSlot ?? (world.lastRoundWinner !== "draw" ? world.lastRoundWinner : null))
+      : null;
+
     this.arenaRenderer?.update(time);
-    this.fighterViews[0].sync(world.fighters[0], time);
-    this.fighterViews[1].sync(world.fighters[1], time);
+    this.fighterViews[0].sync(world.fighters[0], time, victorSlot === "p1");
+    this.fighterViews[1].sync(world.fighters[1], time, victorSlot === "p2");
     this.hudSystem.update(world, events, delta);
     this.effectsSystem.update(world, events, delta);
     this.cameraSystem.updateFraming(world, delta);

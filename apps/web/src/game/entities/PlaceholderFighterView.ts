@@ -132,11 +132,12 @@ export class PlaceholderFighterView {
     this.sync(initial, 0);
   }
 
-  sync(fighter: FighterCoreState, timeMs = 0): void {
+  sync(fighter: FighterCoreState, timeMs = 0, isVictoryCelebration = false): void {
     const floorScreenY = this.arena.groundY + fighter.transform.laneY;
-    // Procedural bob only for fallback silhouettes; baked sprites already animate smoothly
+    // Celebratory subtle pulse or procedural bob for fallback silhouettes
+    const victoryBob = isVictoryCelebration ? Math.abs(Math.sin(timeMs * 0.0055)) * 6 : 0;
     const bobOffset = this.sprite
-      ? 0
+      ? victoryBob
       : fighter.state === "WALKING"
         ? Math.abs(Math.sin(timeMs * 0.015)) * 7
         : fighter.state === "IDLE"
@@ -156,7 +157,7 @@ export class PlaceholderFighterView {
 
     // Fighter body position + depth sorting along laneY
     this.container.setPosition(fighter.transform.x, bodyScreenY);
-    this.container.setDepth(100 + fighter.transform.laneY);
+    this.container.setDepth(100 + fighter.transform.laneY + (isVictoryCelebration ? 20 : 0));
 
     const attackPhase = this.getAttackPhase(fighter);
     const hitFlash = fighter.hitstunFrames > 0 && fighter.hitstunFrames % 4 >= 2;
@@ -164,7 +165,7 @@ export class PlaceholderFighterView {
     const facingArrow = fighter.facing === "right" ? "→" : "←";
 
     if (this.sprite && this.spriteManifest) {
-      this.syncBakedSprite(fighter, hitFlash, ultimateAura, facingArrow);
+      this.syncBakedSprite(fighter, hitFlash, ultimateAura, facingArrow, isVictoryCelebration);
       return;
     }
 
@@ -189,26 +190,30 @@ export class PlaceholderFighterView {
     hitFlash: boolean,
     ultimateAura: boolean,
     facingArrow: string,
+    isVictoryCelebration: boolean,
   ): void {
     const sprite = this.sprite!;
     const manifest = this.spriteManifest!;
 
     sprite.setFlipX(fighter.facing === "left");
 
-    // Subtle visual crouch squash while grounded & crouching
+    // Subtle visual crouch squash while grounded & crouching, or heroic swell on victory
+    const victoryScaleBoost = isVictoryCelebration ? 1.05 : 1.0;
     const scaleY =
       fighter.state === "CROUCHING"
         ? manifest.displayScale * 0.72
-        : manifest.displayScale;
+        : manifest.displayScale * victoryScaleBoost;
     const scaleX =
       fighter.state === "CROUCHING"
         ? manifest.displayScale * 1.08
-        : manifest.displayScale;
+        : manifest.displayScale * victoryScaleBoost;
     sprite.setScale(scaleX, scaleY);
 
-    // Crisp hit flash / elemental attack illumination / ultimate glow tint
+    // Crisp hit flash / elemental attack illumination / victory glow tint
     if (hitFlash) {
       sprite.setTintFill(0xfef2f2);
+    } else if (isVictoryCelebration) {
+      sprite.setTint(0xfef9c3);
     } else if (fighter.state === "ULTIMATE") {
       sprite.setTint(this.palette.accent);
     } else if (fighter.state === "SPECIAL_ATTACK") {
@@ -217,7 +222,7 @@ export class PlaceholderFighterView {
       sprite.clearTint();
     }
 
-    const desiredClip = this.resolveSpriteClip(fighter);
+    const desiredClip = isVictoryCelebration ? "special" : this.resolveSpriteClip(fighter);
     const animKey = getFighterAnimKey(fighter.characterId, desiredClip);
     const attackId = fighter.activeAttack?.instanceId ?? null;
     const isNewAttack = attackId !== null && attackId !== this.lastAttackInstanceId;
@@ -235,7 +240,7 @@ export class PlaceholderFighterView {
       fighter.state === "ATTACKING" ||
       fighter.state === "SPECIAL_ATTACK" ||
       fighter.state === "ULTIMATE";
-    const overlaySig = `${fighter.facing}|${fighter.state}|${ultimateAura}|${fighter.height}|${isAttacking}`;
+    const overlaySig = `${fighter.facing}|${fighter.state}|${ultimateAura}|${fighter.height}|${isAttacking}|${isVictoryCelebration}`;
     if (overlaySig !== this.lastPoseSignature) {
       this.bodyGraphics.clear();
       this.overlayGraphics.clear();
@@ -243,6 +248,18 @@ export class PlaceholderFighterView {
       const dir = fighter.facing === "right" ? 1 : -1;
       const height = fighter.height;
       const width = fighter.width;
+
+      // Soaring Elemental Victory Light Pillar & Golden Crown Rings
+      if (isVictoryCelebration && fighter.state !== "DEFEATED") {
+        this.bodyGraphics.fillStyle(this.palette.bodyStroke, 0.22);
+        this.bodyGraphics.fillRect(-width * 0.95, -height * 2.4, width * 1.9, height * 2.45);
+        this.bodyGraphics.fillStyle(0xfef08a, 0.16);
+        this.bodyGraphics.fillRect(-width * 0.52, -height * 2.4, width * 1.04, height * 2.45);
+        this.bodyGraphics.lineStyle(4, 0xfef08a, 0.92);
+        this.bodyGraphics.strokeEllipse(0, -4, width * 1.9, 36);
+        this.bodyGraphics.lineStyle(2.5, this.palette.bodyStroke, 0.85);
+        this.bodyGraphics.strokeEllipse(0, -4, width * 2.35, 48);
+      }
 
       // Subtle elemental ground ring under feet during attacks & specials
       if (isAttacking) {
@@ -275,7 +292,8 @@ export class PlaceholderFighterView {
       const labelHeight = fighter.state === "DEFEATED" ? 84 : height + 26;
       this.nameLabel.setPosition(0, -labelHeight - 24);
       this.stateLabel.setPosition(0, -labelHeight - 5);
-      this.stateLabel.setText(`${fighter.state} ${facingArrow}`);
+      this.stateLabel.setText(isVictoryCelebration ? "★ VICTORY ★" : `${fighter.state} ${facingArrow}`);
+      this.stateLabel.setColor(isVictoryCelebration ? "#fde047" : "#cbd5e1");
       this.lastPoseSignature = overlaySig;
     }
   }

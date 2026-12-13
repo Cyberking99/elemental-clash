@@ -8,12 +8,24 @@ interface AmbientMote {
   readonly speedY: number;
   readonly driftX: number;
   readonly phase: number;
+  readonly maxTravel: number;
+}
+
+interface PulsingGlow {
+  readonly shape: Phaser.GameObjects.Arc;
+  readonly baseAlpha: number;
+  readonly amplitude: number;
+  readonly baseScale: number;
+  readonly scaleAmp: number;
+  readonly speed: number;
+  readonly phase: number;
 }
 
 export class ArenaRenderer {
   private readonly scene: Phaser.Scene;
   private readonly arena: ArenaBoundsConfig;
   private motes: AmbientMote[] = [];
+  private glows: PulsingGlow[] = [];
 
   constructor(scene: Phaser.Scene, arena: ArenaBoundsConfig) {
     this.scene = scene;
@@ -22,133 +34,44 @@ export class ArenaRenderer {
 
   renderStaticBackdrop(): void {
     const { width, height, groundY, leftBound, rightBound } = this.arena;
-    const horizonY = 670;
+    const hasArtBg = this.scene.textures.exists("arena-sanctuary-bg");
 
-    // Layer 0: Deep twilight sky (slowest parallax)
-    const sky = this.scene.add.graphics().setDepth(0).setScrollFactor(0.15, 0.15);
-    sky.fillGradientStyle(0x070c1a, 0x091326, 0x1e293b, 0x162238, 1);
-    sky.fillRect(-200, -100, width + 400, horizonY + 140);
-
-    // Dual-element horizon atmospheric glow (warm ember left, cool tide right)
-    sky.fillStyle(0xf97316, 0.08);
-    sky.fillCircle(width * 0.22, horizonY - 40, 320);
-    sky.fillStyle(0x38bdf8, 0.08);
-    sky.fillCircle(width * 0.78, horizonY - 40, 320);
-
-    // Celestial moon & halo
-    sky.fillStyle(0xf59e0b, 0.08);
-    sky.fillCircle(width / 2, 330, 230);
-    sky.fillStyle(0xfef3c7, 0.15);
-    sky.fillCircle(width / 2, 330, 118);
-
-    // Layer 1: Far mountain ridge (parallax 0.38)
-    const farMountains = this.scene.add.graphics().setDepth(5).setScrollFactor(0.38, 0.45);
-    farMountains.fillStyle(0x0f172a, 0.96);
-    farMountains.beginPath();
-    farMountains.moveTo(-180, horizonY + 40);
-    farMountains.lineTo(140, 440);
-    farMountains.lineTo(420, 560);
-    farMountains.lineTo(710, 385);
-    farMountains.lineTo(960, 515);
-    farMountains.lineTo(1230, 375);
-    farMountains.lineTo(1520, 535);
-    farMountains.lineTo(1790, 425);
-    farMountains.lineTo(width + 180, horizonY + 40);
-    farMountains.closePath();
-    farMountains.fillPath();
-
-    // Layer 2: Midground elemental sanctuary columns (parallax 0.68)
-    const temple = this.scene.add.graphics().setDepth(10).setScrollFactor(0.68, 0.75);
-    const pillarPositions = [220, 560, 1360, 1700];
-    const pillarAccents = [0xf97316, 0x84cc16, 0xe2e8f0, 0x38bdf8];
-
-    pillarPositions.forEach((px, idx) => {
-      temple.fillStyle(0x162033, 0.94);
-      temple.fillRect(px - 34, 340, 68, horizonY - 330);
-      temple.fillStyle(0x1e293b, 1);
-      temple.fillRect(px - 44, 330, 88, 24);
-      // Elemental rune glow strip
-      temple.fillStyle(pillarAccents[idx]!, 0.55);
-      temple.fillRect(px - 6, 388, 12, 185);
-      temple.fillStyle(pillarAccents[idx]!, 0.14);
-      temple.fillCircle(px, 475, 42);
-    });
-
-    temple.fillStyle(0x1e293b, 1);
-    temple.fillRect(-160, horizonY - 18, width + 320, 26);
-
-    // Layer 3: 2.5D perspective stone floor plane (scrollFactor 1.0 — world space)
-    const floor = this.scene.add.graphics().setDepth(20);
-    floor.fillGradientStyle(0x1e293b, 0x1e293b, 0x0b1120, 0x0b1120, 1);
-    floor.fillRect(-120, horizonY, width + 240, height - horizonY + 120);
-
-    const floorTopY = groundY - 95;
-    const floorBottomY = groundY + 115;
-    floor.fillStyle(0x273449, 0.58);
-    floor.fillRect(leftBound, floorTopY, rightBound - leftBound, floorBottomY - floorTopY);
-
-    // Perspective stone grid converging to vanishing point
-    const vanishX = width / 2;
-    const vanishY = horizonY - 240;
-    floor.lineStyle(1.5, 0x475569, 0.35);
-
-    for (let x = leftBound; x <= rightBound; x += 164) {
-      const topX = vanishX + ((x - vanishX) * (floorTopY - vanishY)) / (floorBottomY - vanishY);
-      floor.beginPath();
-      floor.moveTo(topX, floorTopY);
-      floor.lineTo(x, floorBottomY);
-      floor.strokePath();
+    if (hasArtBg) {
+      this.renderPaintedSanctuary(width, height, groundY, leftBound, rightBound);
+    } else {
+      this.renderProceduralFallback(width, height, groundY, leftBound, rightBound);
     }
 
-    for (const y of [floorTopY, groundY - 48, groundY, groundY + 48, floorBottomY]) {
-      const isMainLine = y === groundY;
-      floor.lineStyle(
-        isMainLine ? 2.5 : 1.2,
-        isMainLine ? 0x64748b : 0x334155,
-        isMainLine ? 0.72 : 0.45,
-      );
-      floor.beginPath();
-      floor.moveTo(leftBound, y);
-      floor.lineTo(rightBound, y);
-      floor.strokePath();
-    }
+    // Layer 4: Meshy 3D Elemental Shrine Props anchored at courtyard boundaries
+    this.renderShrineProps(groundY, leftBound, rightBound);
 
-    // Center elemental medallion
-    floor.lineStyle(2, 0x94a3b8, 0.38);
-    floor.strokeEllipse(width / 2, groundY, 210, 56);
-    floor.lineStyle(2, 0xf59e0b, 0.28);
-    floor.strokeEllipse(width / 2, groundY, 130, 34);
-
-    // Layer 4: Arena left/right boundary obelisks
-    const bounds = this.scene.add.graphics().setDepth(30);
-    for (const bx of [leftBound, rightBound]) {
-      bounds.fillStyle(0x0f172a, 0.92);
-      bounds.fillRoundedRect(bx - 12, floorTopY - 125, 24, floorBottomY - floorTopY + 125, 6);
-      bounds.lineStyle(2, 0xf59e0b, 0.65);
-      bounds.strokeRoundedRect(bx - 12, floorTopY - 125, 24, floorBottomY - floorTopY + 125, 6);
-    }
-
-    // Layer 5: Foreground 2.5D framing silhouettes (faster parallax > 1.0 for depth!)
+    // Layer 5: Foreground 2.5D framing silhouettes (faster parallax > 1.0 for crisp depth)
     const foreground = this.scene.add.graphics().setDepth(350).setScrollFactor(1.16, 1.0);
     foreground.fillStyle(0x020617, 0.72);
-    foreground.fillRoundedRect(-48, height - 210, 118, 240, 14);
-    foreground.fillRoundedRect(width - 70, height - 210, 118, 240, 14);
-    foreground.lineStyle(2, 0xf97316, 0.28);
-    foreground.strokeRoundedRect(-48, height - 210, 118, 240, 14);
-    foreground.lineStyle(2, 0x38bdf8, 0.28);
-    foreground.strokeRoundedRect(width - 70, height - 210, 118, 240, 14);
+    foreground.fillRoundedRect(-56, height - 195, 112, 230, 14);
+    foreground.fillRoundedRect(width - 56, height - 195, 112, 230, 14);
+    foreground.lineStyle(2, 0xf97316, 0.25);
+    foreground.strokeRoundedRect(-56, height - 195, 112, 230, 14);
+    foreground.lineStyle(2, 0x38bdf8, 0.25);
+    foreground.strokeRoundedRect(width - 56, height - 195, 112, 230, 14);
 
-    this.spawnAmbientMotes();
+    this.spawnAmbientMotes(groundY, leftBound, rightBound);
   }
 
   update(timeMs: number): void {
     const t = timeMs / 1000;
     for (const mote of this.motes) {
-      const cycleY = ((t * mote.speedY + mote.phase * 60) % 420);
+      const cycleY = (t * mote.speedY + mote.phase * 60) % mote.maxTravel;
       mote.shape.y = mote.baseY - cycleY;
-      mote.shape.x = mote.baseX + Math.sin(t * 1.4 + mote.phase) * mote.driftX;
-      const alpha = Math.sin((cycleY / 420) * Math.PI) * 0.42;
+      mote.shape.x = mote.baseX + Math.sin(t * 1.5 + mote.phase) * mote.driftX;
+      const alpha = Math.sin((cycleY / mote.maxTravel) * Math.PI) * 0.55;
       mote.shape.setAlpha(Math.max(0, alpha));
+    }
+
+    for (const glow of this.glows) {
+      const wave = Math.sin(t * glow.speed + glow.phase);
+      glow.shape.setAlpha(glow.baseAlpha + wave * glow.amplitude);
+      glow.shape.setScale(glow.baseScale + wave * glow.scaleAmp);
     }
   }
 
@@ -156,30 +79,221 @@ export class ArenaRenderer {
     for (const mote of this.motes) {
       mote.shape.destroy();
     }
+    for (const glow of this.glows) {
+      glow.shape.destroy();
+    }
     this.motes = [];
+    this.glows = [];
   }
 
-  private spawnAmbientMotes(): void {
-    const palette = [0xf97316, 0xfbbf24, 0x38bdf8, 0xbae6fd];
-    for (let i = 0; i < 20; i += 1) {
+  private renderPaintedSanctuary(
+    width: number,
+    height: number,
+    groundY: number,
+    leftBound: number,
+    rightBound: number,
+  ): void {
+    // Full-bleed painted 2.5D Elemental Sanctuary courtyard locked to world floor (zero foot sliding!)
+    // Slight overscan (1.05x) guarantees camera shake never exposes black margins.
+    this.scene.add
+      .image(width / 2, height / 2, "arena-sanctuary-bg")
+      .setDisplaySize(width * 1.05, height * 1.05)
+      .setDepth(0);
+
+    // Subtle atmospheric contrast glaze so brightly lit fighters pop cleanly in the foreground
+    const atmosphere = this.scene.add.graphics().setDepth(8);
+    atmosphere.fillGradientStyle(0x020617, 0x020617, 0x0f172a, 0x0f172a, 0.28, 0.28, 0.08, 0.08);
+    atmosphere.fillRect(-100, -80, width + 200, groundY - 40);
+
+    // Subtle parallax moonlit mist drifting across the mountain valley
+    const valleyMist = this.scene.add
+      .circle(width / 2, 460, 420, 0x94a3b8, 0.05)
+      .setDepth(10)
+      .setScrollFactor(0.5, 0.55);
+    this.glows.push({
+      shape: valleyMist,
+      baseAlpha: 0.055,
+      amplitude: 0.02,
+      baseScale: 1,
+      scaleAmp: 0.04,
+      speed: 0.8,
+      phase: 0,
+    });
+
+    // Translucent 2.5D spatial grounding accents right over the painted stone tiles
+    const floorAccents = this.scene.add.graphics().setDepth(20);
+    // Subtle dark shadow band along the fighting line for razor-sharp foot grounding
+    floorAccents.fillStyle(0x020617, 0.22);
+    floorAccents.fillEllipse(width / 2, groundY + 4, rightBound - leftBound + 60, 48);
+
+    // Delicate engraved center medallion ring
+    floorAccents.lineStyle(2, 0xfbbf24, 0.24);
+    floorAccents.strokeEllipse(width / 2, groundY + 2, 220, 48);
+    floorAccents.lineStyle(1.5, 0x38bdf8, 0.2);
+    floorAccents.strokeEllipse(width / 2, groundY + 2, 138, 30);
+  }
+
+  private renderShrineProps(groundY: number, leftBound: number, rightBound: number): void {
+    const hasFireProp = this.scene.textures.exists("arena-prop-fire");
+    const hasWaterProp = this.scene.textures.exists("arena-prop-water");
+
+    // Left boundary: Meshy 3D Obsidian & Bronze Fire Brazier
+    const fireX = leftBound - 38;
+    const fireY = groundY + 18;
+    if (hasFireProp) {
+      // Ground contact shadow
+      this.scene.add.ellipse(fireX, fireY - 2, 118, 24, 0x020617, 0.52).setDepth(24);
+      // Warm ambient firelight aura behind brazier bowl
+      const outerFireGlow = this.scene.add
+        .circle(fireX, fireY - 196, 108, 0xf97316, 0.16)
+        .setDepth(25)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const innerFireGlow = this.scene.add
+        .circle(fireX, fireY - 196, 48, 0xfde047, 0.22)
+        .setDepth(32)
+        .setBlendMode(Phaser.BlendModes.ADD);
+
+      this.scene.add
+        .image(fireX, fireY, "arena-prop-fire")
+        .setOrigin(0.5, 0.96)
+        .setScale(0.48)
+        .setDepth(28);
+
+      this.glows.push(
+        {
+          shape: outerFireGlow,
+          baseAlpha: 0.16,
+          amplitude: 0.055,
+          baseScale: 1,
+          scaleAmp: 0.09,
+          speed: 5.2,
+          phase: 0.4,
+        },
+        {
+          shape: innerFireGlow,
+          baseAlpha: 0.22,
+          amplitude: 0.08,
+          baseScale: 1,
+          scaleAmp: 0.14,
+          speed: 7.4,
+          phase: 1.1,
+        },
+      );
+    }
+
+    // Right boundary: Meshy 3D Slate & Crystal Water Shrine Lantern Pillar
+    const waterX = rightBound + 38;
+    const waterY = groundY + 18;
+    if (hasWaterProp) {
+      this.scene.add.ellipse(waterX, waterY - 2, 108, 22, 0x020617, 0.52).setDepth(24);
+      const outerWaterGlow = this.scene.add
+        .circle(waterX, waterY - 188, 104, 0x38bdf8, 0.16)
+        .setDepth(25)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const innerWaterGlow = this.scene.add
+        .circle(waterX, waterY - 188, 42, 0xa5f3fc, 0.24)
+        .setDepth(32)
+        .setBlendMode(Phaser.BlendModes.ADD);
+
+      this.scene.add
+        .image(waterX, waterY, "arena-prop-water")
+        .setOrigin(0.5, 0.96)
+        .setScale(0.5)
+        .setDepth(28);
+
+      this.glows.push(
+        {
+          shape: outerWaterGlow,
+          baseAlpha: 0.15,
+          amplitude: 0.045,
+          baseScale: 1,
+          scaleAmp: 0.07,
+          speed: 3.1,
+          phase: 2.0,
+        },
+        {
+          shape: innerWaterGlow,
+          baseAlpha: 0.23,
+          amplitude: 0.07,
+          baseScale: 1,
+          scaleAmp: 0.1,
+          speed: 4.0,
+          phase: 2.8,
+        },
+      );
+    }
+
+    // Fallback boundary obelisks only if 3D prop textures are unavailable
+    if (!hasFireProp && !hasWaterProp) {
+      const floorTopY = groundY - 95;
+      const floorBottomY = groundY + 115;
+      const bounds = this.scene.add.graphics().setDepth(30);
+      for (const bx of [leftBound, rightBound]) {
+        bounds.fillStyle(0x0f172a, 0.92);
+        bounds.fillRoundedRect(bx - 12, floorTopY - 125, 24, floorBottomY - floorTopY + 125, 6);
+        bounds.lineStyle(2, 0xf59e0b, 0.65);
+        bounds.strokeRoundedRect(bx - 12, floorTopY - 125, 24, floorBottomY - floorTopY + 125, 6);
+      }
+    }
+  }
+
+  private renderProceduralFallback(
+    width: number,
+    height: number,
+    groundY: number,
+    leftBound: number,
+    rightBound: number,
+  ): void {
+    const horizonY = 670;
+    const sky = this.scene.add.graphics().setDepth(0).setScrollFactor(0.15, 0.15);
+    sky.fillGradientStyle(0x070c1a, 0x091326, 0x1e293b, 0x162238, 1);
+    sky.fillRect(-200, -100, width + 400, horizonY + 140);
+
+    const floor = this.scene.add.graphics().setDepth(20);
+    floor.fillGradientStyle(0x1e293b, 0x1e293b, 0x0b1120, 0x0b1120, 1);
+    floor.fillRect(-120, horizonY, width + 240, height - horizonY + 120);
+
+    floor.lineStyle(2, 0x64748b, 0.6);
+    floor.beginPath();
+    floor.moveTo(leftBound, groundY);
+    floor.lineTo(rightBound, groundY);
+    floor.strokePath();
+  }
+
+  private spawnAmbientMotes(groundY: number, leftBound: number, rightBound: number): void {
+    const firePalette = [0xf97316, 0xfbbf24, 0xfef08a];
+    const waterPalette = [0x38bdf8, 0x67e8f9, 0xbae6fd];
+
+    // Rising brazier embers on the left + sanctuary mist motes on the right
+    for (let i = 0; i < 24; i += 1) {
       const isLeft = i % 2 === 0;
-      const baseX = isLeft
-        ? 160 + (i * 78) % 720
-        : 1040 + (i * 83) % 720;
-      const baseY = 760 + (i % 4) * 28;
-      const color = palette[isLeft ? i % 2 : 2 + (i % 2)]!;
+      const isBrazierSpark = i < 10;
+      const baseX = isBrazierSpark
+        ? isLeft
+          ? leftBound - 38 + ((i * 19) % 48) - 24
+          : rightBound + 38 + ((i * 23) % 48) - 24
+        : isLeft
+          ? 140 + ((i * 82) % 720)
+          : 1060 + ((i * 87) % 720);
+      const baseY = isBrazierSpark ? groundY - 175 : 740 + (i % 4) * 26;
+      const color = isLeft
+        ? firePalette[i % firePalette.length]!
+        : waterPalette[i % waterPalette.length]!;
+
       const shape = this.scene.add
-        .circle(baseX, baseY, 2.5 + (i % 3), color, 0.35)
-        .setDepth(15)
-        .setScrollFactor(0.55, 0.6);
+        .circle(baseX, baseY, isBrazierSpark ? 2.6 + (i % 2) : 2.2 + (i % 3), color, 0.45)
+        .setDepth(isBrazierSpark ? 34 : 15)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setScrollFactor(isBrazierSpark ? 1.0 : 0.65, isBrazierSpark ? 1.0 : 0.65);
 
       this.motes.push({
         shape,
         baseX,
         baseY,
-        speedY: 28 + (i % 5) * 9,
-        driftX: 16 + (i % 4) * 6,
-        phase: i * 0.85,
+        speedY: isBrazierSpark ? 48 + (i % 4) * 14 : 26 + (i % 5) * 9,
+        driftX: isBrazierSpark ? 12 + (i % 3) * 5 : 18 + (i % 4) * 6,
+        phase: i * 0.78,
+        maxTravel: isBrazierSpark ? 210 : 410,
       });
     }
   }

@@ -49,6 +49,17 @@ export class PreloadScene extends Phaser.Scene {
       );
     });
 
+    // Load 2.5D Elemental Sanctuary arena backdrop & Meshy 3D shrine props
+    if (!this.textures.exists("arena-sanctuary-bg")) {
+      this.load.image("arena-sanctuary-bg", "./assets/arena/sanctuary-bg.webp");
+    }
+    if (!this.textures.exists("arena-prop-fire")) {
+      this.load.image("arena-prop-fire", "./assets/arena/fire-brazier.webp");
+    }
+    if (!this.textures.exists("arena-prop-water")) {
+      this.load.image("arena-prop-water", "./assets/arena/water-pillar.webp");
+    }
+
     // Load all baked Meshy 2.5D fighter sprite sheets
     for (const [charId, manifest] of Object.entries(BAKED_FIGHTER_SPRITES) as Array<
       [CharacterId, FighterSpriteManifest]

@@ -21,6 +21,9 @@ export function HudOverlay() {
   const audioVolume = useAppStore((state) => state.audioVolume);
   const keyBindings = useAppStore((state) => state.keyBindings);
   const platformPlayer = useAppStore((state) => state.platformPlayer);
+  const gameMode = useAppStore((state) => state.gameMode);
+  const cpuDifficulty = useAppStore((state) => state.cpuDifficulty);
+  const setGameMode = useAppStore((state) => state.setGameMode);
   const toggleControls = useAppStore((state) => state.toggleControls);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
@@ -53,13 +56,28 @@ export function HudOverlay() {
           </div>
 
           <div className="pointer-events-auto flex flex-col items-center gap-3">
-            <button
-              type="button"
-              onClick={blurAfterClick(() => gameBridge.emit("open-character-select", undefined))}
-              className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-sky-500 px-8 py-4 text-base sm:text-lg font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_0_32px_rgba(249,115,22,0.4)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
-            >
-              Local Versus · Select Fighters
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={blurAfterClick(() => {
+                  setGameMode("solo");
+                  gameBridge.emit("open-character-select", undefined);
+                })}
+                className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-sky-500 px-8 py-4 text-base sm:text-lg font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_0_32px_rgba(249,115,22,0.4)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
+              >
+                Solo vs. CPU
+              </button>
+              <button
+                type="button"
+                onClick={blurAfterClick(() => {
+                  setGameMode("local");
+                  gameBridge.emit("open-character-select", undefined);
+                })}
+                className="cursor-pointer rounded-xl border border-sky-400/50 bg-slate-900/85 px-7 py-4 text-base sm:text-lg font-extrabold uppercase tracking-wider text-sky-200 shadow-[0_0_24px_rgba(56,189,248,0.2)] transition hover:scale-[1.03] hover:bg-slate-800 active:scale-[0.98]"
+              >
+                Local Versus · 2P
+              </button>
+            </div>
             <button
               type="button"
               onClick={blurAfterClick(() => setSettingsOpen(true))}
@@ -252,13 +270,20 @@ export function HudOverlay() {
                 {formatKeyCode(p1.ultimate)} Ult
               </span>
               <span className="text-slate-600">|</span>
-              <span>
-                <strong className="text-sky-300">P2:</strong> {formatKeyCode(p2.left)}/
-                {formatKeyCode(p2.right)}/{formatKeyCode(p2.jump)}/{formatKeyCode(p2.crouch)} ·{" "}
-                {formatKeyCode(p2.lightAttack)} Light · {formatKeyCode(p2.heavyAttack)} Heavy ·{" "}
-                {formatKeyCode(p2.special)} Spec · {formatKeyCode(p2.block)} Block ·{" "}
-                {formatKeyCode(p2.ultimate)} Ult
-              </span>
+              {gameMode === "solo" ? (
+                <span>
+                  <strong className="text-sky-300">CPU Opponent:</strong>{" "}
+                  {cpuDifficulty.toUpperCase()}
+                </span>
+              ) : (
+                <span>
+                  <strong className="text-sky-300">P2:</strong> {formatKeyCode(p2.left)}/
+                  {formatKeyCode(p2.right)}/{formatKeyCode(p2.jump)}/{formatKeyCode(p2.crouch)} ·{" "}
+                  {formatKeyCode(p2.lightAttack)} Light · {formatKeyCode(p2.heavyAttack)} Heavy ·{" "}
+                  {formatKeyCode(p2.special)} Spec · {formatKeyCode(p2.block)} Block ·{" "}
+                  {formatKeyCode(p2.ultimate)} Ult
+                </span>
+              )}
             </div>
           )}
         </div>

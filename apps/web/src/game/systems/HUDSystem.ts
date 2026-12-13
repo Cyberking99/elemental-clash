@@ -62,7 +62,11 @@ export class HUDSystem {
   private readonly centerX = GAME_DESIGN_WIDTH / 2;
   private readonly centerGap = 110;
 
-  constructor(scene: Phaser.Scene, initialWorld: ArenaWorldState) {
+  constructor(
+    scene: Phaser.Scene,
+    initialWorld: ArenaWorldState,
+    p2LabelTag: string = "P2",
+  ) {
     this.graphics = scene.add.graphics().setDepth(500).setScrollFactor(0);
     const [p1, p2] = initialWorld.fighters;
     this.p1TrailHealth = p1.maxHealth;
@@ -87,14 +91,19 @@ export class HUDSystem {
       .setScrollFactor(0);
 
     this.p2NameText = scene.add
-      .text(rightEndX, this.barTopY - 30, `[${p2.element.toUpperCase()}]  ${p2.name.toUpperCase()} · P2`, {
-        fontFamily: "system-ui, sans-serif",
-        fontSize: "20px",
-        fontStyle: "bold",
-        color: p2Theme.labelColor,
-        stroke: "#020617",
-        strokeThickness: 4,
-      })
+      .text(
+        rightEndX,
+        this.barTopY - 30,
+        `[${p2.element.toUpperCase()}]  ${p2.name.toUpperCase()} · ${p2LabelTag}`,
+        {
+          fontFamily: "system-ui, sans-serif",
+          fontSize: "20px",
+          fontStyle: "bold",
+          color: p2Theme.labelColor,
+          stroke: "#020617",
+          strokeThickness: 4,
+        },
+      )
       .setOrigin(1, 0)
       .setDepth(510)
       .setScrollFactor(0);

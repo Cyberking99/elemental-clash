@@ -34,7 +34,19 @@ export function computeMatchScore(summary: MatchSummaryPayload): number {
   const loserRounds =
     summary.winnerSlot === "p1" ? summary.score.p2 : summary.score.p1;
   const marginBonus = Math.max(0, winnerRounds - loserRounds) * 250;
-  return winnerRounds * 500 + marginBonus;
+  const baseScore = winnerRounds * 500 + marginBonus;
+
+  if (summary.mode === "solo") {
+    const diffMult =
+      summary.cpuDifficulty === "hard"
+        ? 1.6
+        : summary.cpuDifficulty === "normal"
+          ? 1.25
+          : 1.0;
+    return Math.round(baseScore * diffMult);
+  }
+
+  return baseScore;
 }
 
 export function initOpenGamePlatform(callbacks: {
@@ -111,6 +123,10 @@ export async function submitMatchResultScore(
   summary: MatchSummaryPayload,
 ): Promise<{ submitted: boolean; score: number }> {
   const score = computeMatchScore(summary);
+  // In Solo mode, only submit player victory scores (not CPU victories)
+  if (summary.mode === "solo" && summary.winnerSlot !== "p1") {
+    return { submitted: false, score: 0 };
+  }
   if (typeof window === "undefined") {
     return { submitted: false, score };
   }
@@ -123,8 +139,13 @@ export async function submitMatchResultScore(
       return { submitted: false, score };
     }
 
+    const modeTag =
+      summary.mode === "solo"
+        ? `solo-${summary.cpuDifficulty ?? "normal"}`
+        : "local-versus";
+
     const receipt = await og.leaderboard("match-score").submit(score, {
-      mode: "local-versus",
+      mode: modeTag,
       character: summary.winnerName,
       label: `${summary.winnerElement}:${summary.score.p1}-${summary.score.p2}`,
     });

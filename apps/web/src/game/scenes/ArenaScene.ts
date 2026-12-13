@@ -37,24 +37,35 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { keyBindings, debugHitboxes, selectedCharacters, audioMuted, audioVolume } =
-      useAppStore.getState();
+    const {
+      keyBindings,
+      debugHitboxes,
+      selectedCharacters,
+      audioMuted,
+      audioVolume,
+      gameMode,
+      cpuDifficulty,
+    } = useAppStore.getState();
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
 
     this.inputSystem = new InputSystem(keyBindings);
-    this.simulation = new SimulationLoop({
-      p1CharacterId: selectedCharacters.p1,
-      p2CharacterId: selectedCharacters.p2,
-      roundsToWin: 2,
-      startInCountdown: true,
-    });
+    this.simulation = new SimulationLoop(
+      {
+        p1CharacterId: selectedCharacters.p1,
+        p2CharacterId: selectedCharacters.p2,
+        roundsToWin: 2,
+        startInCountdown: true,
+      },
+      gameMode === "solo" ? { slot: "p2", difficulty: cpuDifficulty } : undefined,
+    );
 
     const initialWorld = this.simulation.getWorld();
     this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena);
     this.arenaRenderer.renderStaticBackdrop();
 
-    this.hudSystem = new HUDSystem(this, initialWorld);
+    const p2Tag = gameMode === "solo" ? `CPU (${cpuDifficulty.toUpperCase()})` : "P2";
+    this.hudSystem = new HUDSystem(this, initialWorld, p2Tag);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);
@@ -142,6 +153,7 @@ export class ArenaScene extends Phaser.Scene {
       this.announcedMatchEnd = true;
       this.resultsCountdownMs = RESULTS_TRANSITION_DELAY_MS;
       const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
+      const { gameMode, cpuDifficulty } = useAppStore.getState();
       gameBridge.emit("match-ended", {
         winnerSlot: world.winnerSlot,
         winnerName: winner.name,
@@ -149,6 +161,8 @@ export class ArenaScene extends Phaser.Scene {
         p1Name: world.fighters[0].name,
         p2Name: world.fighters[1].name,
         score: world.roundsWon,
+        mode: gameMode,
+        cpuDifficulty: gameMode === "solo" ? cpuDifficulty : undefined,
       });
     }
 

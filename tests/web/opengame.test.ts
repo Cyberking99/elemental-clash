@@ -31,6 +31,18 @@ describe("OpenGame platform adapter", () => {
     expect(sweepScore).toBe(1500);
     expect(closeScore).toBe(1250);
     expect(sweepScore).toBeGreaterThan(closeScore);
+
+    const hardSoloScore = computeMatchScore({
+      winnerSlot: "p1",
+      winnerName: "Kael",
+      winnerElement: "fire",
+      p1Name: "Kael",
+      p2Name: "Mira",
+      score: { p1: 2, p2: 0 },
+      mode: "solo",
+      cpuDifficulty: "hard",
+    });
+    expect(hardSoloScore).toBe(2400);
   });
 
   it("degrades safely in offline/headless environments without throwing", async () => {

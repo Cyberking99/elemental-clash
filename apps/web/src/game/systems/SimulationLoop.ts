@@ -1,5 +1,11 @@
-import { FIXED_DT, MAX_FRAME_DELTA_SECONDS } from "@elemental-clash/shared";
 import {
+  FIXED_DT,
+  MAX_FRAME_DELTA_SECONDS,
+  type CpuDifficulty,
+  type PlayerSlot,
+} from "@elemental-clash/shared";
+import {
+  computeCpuInput,
   createInitialArenaWorld,
   stepArenaWorld,
   type ArenaInputs,
@@ -8,6 +14,11 @@ import {
   type CreateArenaWorldOptions,
 } from "@elemental-clash/game-core";
 
+export interface CpuOpponentConfig {
+  readonly slot: PlayerSlot;
+  readonly difficulty: CpuDifficulty;
+}
+
 export interface SimulationStepResult {
   readonly world: ArenaWorldState;
   readonly events: readonly CombatEvent[];
@@ -15,11 +26,13 @@ export interface SimulationStepResult {
 
 export class SimulationLoop {
   private readonly initialOptions: CreateArenaWorldOptions;
+  private readonly cpuOpponent?: CpuOpponentConfig;
   private world: ArenaWorldState;
   private accumulator = 0;
 
-  constructor(options: CreateArenaWorldOptions = {}) {
+  constructor(options: CreateArenaWorldOptions = {}, cpuOpponent?: CpuOpponentConfig) {
     this.initialOptions = options;
+    this.cpuOpponent = cpuOpponent;
     this.world = createInitialArenaWorld(options);
   }
 
@@ -40,7 +53,20 @@ export class SimulationLoop {
     const frameEvents: CombatEvent[] = [];
 
     while (this.accumulator >= FIXED_DT) {
-      this.world = stepArenaWorld(this.world, inputs, FIXED_DT);
+      const effectiveInputs: ArenaInputs = this.cpuOpponent
+        ? {
+            p1:
+              this.cpuOpponent.slot === "p1"
+                ? computeCpuInput(this.world, "p1", this.cpuOpponent.difficulty)
+                : inputs.p1,
+            p2:
+              this.cpuOpponent.slot === "p2"
+                ? computeCpuInput(this.world, "p2", this.cpuOpponent.difficulty)
+                : inputs.p2,
+          }
+        : inputs;
+
+      this.world = stepArenaWorld(this.world, effectiveInputs, FIXED_DT);
       if (this.world.events.length > 0) {
         frameEvents.push(...this.world.events);
       }

@@ -1,4 +1,9 @@
-import type { ElementType, PlayerSlot } from "../constants/arena.js";
+import type {
+  CpuDifficulty,
+  ElementType,
+  GameMode,
+  PlayerSlot,
+} from "../constants/arena.js";
 import type { TwoPlayerKeyBindings } from "../constants/controls.js";
 
 export type GameSceneKey =
@@ -16,6 +21,8 @@ export interface MatchSummaryPayload {
   readonly p1Name: string;
   readonly p2Name: string;
   readonly score: { readonly p1: number; readonly p2: number };
+  readonly mode?: GameMode;
+  readonly cpuDifficulty?: CpuDifficulty;
 }
 
 export interface GameBridgeEvents {

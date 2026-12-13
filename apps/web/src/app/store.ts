@@ -2,6 +2,8 @@ import { create } from "zustand";
 import {
   DEFAULT_KEY_BINDINGS,
   rebindKeyAction,
+  type CpuDifficulty,
+  type GameMode,
   type GameSceneKey,
   type InputActionName,
   type MatchSummaryPayload,
@@ -48,6 +50,8 @@ interface AppUiState {
   debugHitboxes: boolean;
   audioMuted: boolean;
   audioVolume: number;
+  gameMode: GameMode;
+  cpuDifficulty: CpuDifficulty;
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
   platformPlayer: PlatformPlayerInfo | null;
@@ -59,6 +63,8 @@ interface AppUiState {
   toggleMute: () => void;
   setAudioMuted: (muted: boolean) => void;
   setAudioVolume: (volume: number) => void;
+  setGameMode: (mode: GameMode) => void;
+  setCpuDifficulty: (difficulty: CpuDifficulty) => void;
   rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
   resetKeyBindings: () => TwoPlayerKeyBindings;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
@@ -77,6 +83,8 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   debugHitboxes: false,
   audioMuted: initialPersisted.audioMuted ?? false,
   audioVolume: initialPersisted.audioVolume ?? 0.7,
+  gameMode: "solo",
+  cpuDifficulty: "normal",
   selectedCharacters: {
     p1: "kael",
     p2: "mira",
@@ -104,6 +112,8 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       return { audioMuted };
     }),
   setAudioMuted: (audioMuted) => set({ audioMuted }),
+  setGameMode: (gameMode) => set({ gameMode }),
+  setCpuDifficulty: (cpuDifficulty) => set({ cpuDifficulty }),
   setAudioVolume: (volume) =>
     set((state) => {
       const clamped = Math.max(0, Math.min(1, volume));

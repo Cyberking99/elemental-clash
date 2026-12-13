@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { ElementType, PlayerSlot } from "@elemental-clash/shared";
+import type { CpuDifficulty, ElementType, PlayerSlot } from "@elemental-clash/shared";
 import {
   CHARACTER_LIST,
   getCharacterDefinition,
@@ -23,6 +23,12 @@ const ELEMENT_RING_CLASSES: Record<ElementType, string> = {
   air: "border-slate-200 shadow-[0_0_24px_rgba(226,232,240,0.28)]",
 };
 
+const DIFFICULTIES: readonly { id: CpuDifficulty; label: string }[] = [
+  { id: "easy", label: "Easy" },
+  { id: "normal", label: "Normal" },
+  { id: "hard", label: "Hard" },
+];
+
 function RatingBar({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center gap-2 text-[11px]">
@@ -40,13 +46,14 @@ function RatingBar({ label, value }: { label: string; value: number }) {
 }
 
 function FighterSummaryCard({
-  slot,
+  label,
+  isP1,
   character,
 }: {
-  slot: PlayerSlot;
+  label: string;
+  isP1: boolean;
   character: CharacterDefinition;
 }) {
-  const isP1 = slot === "p1";
   return (
     <div
       className={`rounded-2xl border bg-slate-900/85 p-4 backdrop-blur-md ${ELEMENT_RING_CLASSES[character.element]}`}
@@ -55,7 +62,7 @@ function FighterSummaryCard({
         <span
           className={`text-xs font-black uppercase tracking-[0.22em] ${isP1 ? "text-orange-400" : "text-sky-400"}`}
         >
-          {isP1 ? "Player 1" : "Player 2"}
+          {label}
         </span>
         <span
           className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ELEMENT_BADGE_CLASSES[character.element]}`}
@@ -89,12 +96,16 @@ function FighterSummaryCard({
 
 export function CharacterSelectOverlay() {
   const selected = useAppStore((state) => state.selectedCharacters);
+  const gameMode = useAppStore((state) => state.gameMode);
+  const cpuDifficulty = useAppStore((state) => state.cpuDifficulty);
   const selectCharacter = useAppStore((state) => state.selectCharacter);
+  const setGameMode = useAppStore((state) => state.setGameMode);
+  const setCpuDifficulty = useAppStore((state) => state.setCpuDifficulty);
 
+  const isSolo = gameMode === "solo";
   const p1Char = getCharacterDefinition(selected.p1);
   const p2Char = getCharacterDefinition(selected.p2);
 
-  // Two-player keyboard cycling (A/D for P1, Left/Right for P2, Enter to Fight, Esc to Menu)
   useEffect(() => {
     const ids: CharacterId[] = CHARACTER_LIST.map((c) => c.id);
     const cycle = (slot: PlayerSlot, delta: number) => {
@@ -131,8 +142,8 @@ export function CharacterSelectOverlay() {
   }, [selectCharacter]);
 
   return (
-    <div className="fixed inset-0 flex flex-col justify-between px-6 py-6 sm:px-10">
-      <div className="flex items-center justify-between">
+    <div className="fixed inset-0 flex flex-col justify-between px-6 py-5 sm:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => gameBridge.emit("return-to-menu", undefined)}
@@ -140,21 +151,68 @@ export function CharacterSelectOverlay() {
         >
           ← Back
         </button>
+
         <div className="text-center">
           <div className="text-[11px] font-bold uppercase tracking-[0.28em] text-amber-300">
-            Local Versus · Best of 3 Rounds
+            {isSolo ? `Solo vs. CPU (${cpuDifficulty})` : "Local Versus · 2 Players"} · Best of 3
           </div>
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
             CHOOSE YOUR WARRIORS
           </h2>
         </div>
-        <div className="w-20" />
+
+        {/* Mode & CPU Difficulty quick switch */}
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-slate-700 bg-slate-900/85 p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setGameMode("solo")}
+              className={`cursor-pointer rounded-md px-2.5 py-1 uppercase transition ${
+                isSolo ? "bg-amber-400 text-slate-950" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              Solo CPU
+            </button>
+            <button
+              type="button"
+              onClick={() => setGameMode("local")}
+              className={`cursor-pointer rounded-md px-2.5 py-1 uppercase transition ${
+                !isSolo ? "bg-sky-400 text-slate-950" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              Local 2P
+            </button>
+          </div>
+
+          {isSolo && (
+            <div className="flex rounded-lg border border-slate-700 bg-slate-900/85 p-0.5 text-[11px] font-bold">
+              {DIFFICULTIES.map((diff) => (
+                <button
+                  key={diff.id}
+                  type="button"
+                  onClick={() => setCpuDifficulty(diff.id)}
+                  className={`cursor-pointer rounded-md px-2 py-1 uppercase transition ${
+                    cpuDifficulty === diff.id
+                      ? "bg-orange-500 text-slate-950"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {diff.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* P1 & P2 Selected Previews */}
+      {/* P1 & P2/CPU Previews */}
       <div className="mx-auto grid w-full max-w-5xl grid-cols-1 md:grid-cols-2 gap-4">
-        <FighterSummaryCard slot="p1" character={p1Char} />
-        <FighterSummaryCard slot="p2" character={p2Char} />
+        <FighterSummaryCard label={isSolo ? "You (Player 1)" : "Player 1"} isP1 character={p1Char} />
+        <FighterSummaryCard
+          label={isSolo ? `CPU Opponent · ${cpuDifficulty.toUpperCase()}` : "Player 2"}
+          isP1={false}
+          character={p2Char}
+        />
       </div>
 
       {/* 4-Warrior Roster Grid */}
@@ -189,7 +247,7 @@ export function CharacterSelectOverlay() {
                         : "border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700"
                     }`}
                   >
-                    {isP1 ? "P1 ✓" : "Pick P1"}
+                    {isP1 ? (isSolo ? "You ✓" : "P1 ✓") : isSolo ? "Pick You" : "Pick P1"}
                   </button>
                   <button
                     type="button"
@@ -200,7 +258,7 @@ export function CharacterSelectOverlay() {
                         : "border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700"
                     }`}
                   >
-                    {isP2 ? "P2 ✓" : "Pick P2"}
+                    {isP2 ? (isSolo ? "CPU ✓" : "P2 ✓") : isSolo ? "Pick CPU" : "Pick P2"}
                   </button>
                 </div>
               </div>
@@ -208,7 +266,7 @@ export function CharacterSelectOverlay() {
           })}
         </div>
 
-        <div className="mt-5 flex flex-col items-center gap-2">
+        <div className="mt-4 flex flex-col items-center gap-1.5">
           <button
             type="button"
             onClick={() => gameBridge.emit("start-local-match", undefined)}
@@ -217,7 +275,9 @@ export function CharacterSelectOverlay() {
             Start Battle · Enter
           </button>
           <p className="text-[11px] text-slate-400">
-            P1 cycle: <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">A/D</kbd> · P2 cycle:{" "}
+            {isSolo ? "Your fighter" : "P1"}:{" "}
+            <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">A/D</kbd> ·{" "}
+            {isSolo ? "CPU fighter" : "P2"}:{" "}
             <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">←/→</kbd> · Or click cards directly
           </p>
         </div>

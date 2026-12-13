@@ -3,32 +3,41 @@ import { gameBridge } from "../game/bridge.js";
 
 export function ResultsOverlay() {
   const summary = useAppStore((state) => state.matchSummary);
+  const isSolo = summary?.mode === "solo";
+
+  const headline = !summary
+    ? "Match Finished"
+    : isSolo
+      ? summary.winnerSlot === "p1"
+        ? `Victory · ${summary.winnerName} Wins!`
+        : `Defeat · CPU ${summary.winnerName} Wins`
+      : `${summary.winnerSlot.toUpperCase()} · ${summary.winnerName} Wins!`;
 
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center px-6 text-center">
       <div className="flex w-full max-w-xl flex-col items-center gap-5 rounded-3xl border border-amber-400/50 bg-slate-950/88 px-10 py-10 shadow-[0_0_60px_rgba(0,0,0,0.85)] backdrop-blur-md">
         <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-1 text-xs font-bold uppercase tracking-[0.28em] text-amber-300">
-          Match Complete
+          {isSolo && summary?.cpuDifficulty
+            ? `Solo vs. CPU (${summary.cpuDifficulty.toUpperCase()})`
+            : "Match Complete"}
         </span>
 
         <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-white">
-          {summary
-            ? `${summary.winnerSlot.toUpperCase()} · ${summary.winnerName} Wins!`
-            : "Match Finished"}
+          {headline}
         </h2>
 
         {summary && (
           <div className="flex items-center gap-5 rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-3">
             <div className="text-right">
               <div className="text-xs font-bold uppercase text-orange-300">
-                P1 · {summary.p1Name}
+                {isSolo ? "YOU" : "P1"} · {summary.p1Name}
               </div>
               <div className="text-3xl font-black text-white">{summary.score.p1}</div>
             </div>
             <div className="text-lg font-black text-slate-500">—</div>
             <div className="text-left">
               <div className="text-xs font-bold uppercase text-sky-300">
-                P2 · {summary.p2Name}
+                {isSolo ? "CPU" : "P2"} · {summary.p2Name}
               </div>
               <div className="text-3xl font-black text-white">{summary.score.p2}</div>
             </div>

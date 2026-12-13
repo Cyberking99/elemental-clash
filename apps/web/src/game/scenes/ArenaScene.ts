@@ -37,6 +37,8 @@ export class ArenaScene extends Phaser.Scene {
   private prevFighterStates: [string, string] = ["IDLE", "IDLE"];
   private prevGrounded: [boolean, boolean] = [true, true];
   private lastCountdownSec = 0;
+  private announcedRoundNum = 0;
+  private announcedEndKey = "";
 
   constructor() {
     super({ key: "ArenaScene" });
@@ -78,11 +80,14 @@ export class ArenaScene extends Phaser.Scene {
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);
     this.audioSystem = getSharedAudio({ muted: audioMuted, volume: audioVolume });
+    this.audioSystem.setMusicDucked(false);
     this.audioSystem.setBattleIntensity(false);
     this.audioSystem.startMusic("battle");
     this.prevFighterStates = ["IDLE", "IDLE"];
     this.prevGrounded = [true, true];
     this.lastCountdownSec = 0;
+    this.announcedRoundNum = 0;
+    this.announcedEndKey = "";
 
     const [p1, p2] = initialWorld.fighters;
     this.fighterViews = [
@@ -111,6 +116,7 @@ export class ArenaScene extends Phaser.Scene {
 
     this.unsubscribePause = gameBridge.on("set-paused", ({ paused }) => {
       this.paused = paused;
+      this.audioSystem?.setMusicDucked(paused);
       if (paused) {
         this.audioSystem?.playUiSelect();
       }
@@ -135,6 +141,7 @@ export class ArenaScene extends Phaser.Scene {
         const nextPaused = !this.paused;
         this.paused = nextPaused;
         store.setPaused(nextPaused);
+        this.audioSystem?.setMusicDucked(nextPaused);
         this.audioSystem?.playUiSelect();
       } else if (event.code === "F1") {
         event.preventDefault();
@@ -182,7 +189,7 @@ export class ArenaScene extends Phaser.Scene {
     this.effectsSystem.update(world, events, delta);
     this.cameraSystem.updateFraming(world, delta);
     this.cameraSystem.handleCombatEvents(events);
-    this.audioSystem?.handleCombatEvents(events);
+    this.audioSystem?.handleCombatEvents(events, world.arena.width);
     this.updateDynamicAudioCues(world);
 
     if (!this.announcedMatchEnd && world.roundPhase === "MATCH_OVER" && world.winnerSlot !== null) {
@@ -214,8 +221,15 @@ export class ArenaScene extends Phaser.Scene {
   private updateDynamicAudioCues(world: ArenaWorldState): void {
     if (!this.audioSystem) return;
 
-    // 1. Countdown ticks ("3 — 2 — 1")
+    // 1. Countdown ticks & Round Announcer ("Round 1!" / "Final Round!")
     if (world.roundPhase === "COUNTDOWN") {
+      if (world.roundNumber !== this.announcedRoundNum) {
+        this.announcedRoundNum = world.roundNumber;
+        const isFinalRound =
+          world.roundsWon.p1 === world.roundsToWin - 1 &&
+          world.roundsWon.p2 === world.roundsToWin - 1;
+        this.audioSystem.announce(isFinalRound ? "Final round!" : `Round ${world.roundNumber}!`);
+      }
       const countdownSec = Math.ceil(world.roundPhaseFrames / 60);
       if (countdownSec > 0 && countdownSec !== this.lastCountdownSec) {
         this.lastCountdownSec = countdownSec;
@@ -225,9 +239,34 @@ export class ArenaScene extends Phaser.Scene {
       this.lastCountdownSec = 0;
     }
 
-    // 2. Swing whooshes & jump takeoff cues on state transitions
+    // 2. Round / Match End Announcer ("Knockout!", "Perfect! Kael wins!")
+    if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
+      const endKey = `${world.roundNumber}-${world.roundPhase}`;
+      if (endKey !== this.announcedEndKey) {
+        this.announcedEndKey = endKey;
+        if (world.roundPhase === "MATCH_OVER" && world.winnerSlot) {
+          const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
+          const isPerfect = winner.health === winner.maxHealth;
+          this.audioSystem.announce(
+            isPerfect ? `Perfect! ${winner.name} wins!` : `${winner.name} wins!`,
+          );
+        } else if (world.lastRoundEndReason === "time-over") {
+          this.audioSystem.announce("Time over!");
+        } else if (world.lastRoundEndReason === "double-ko") {
+          this.audioSystem.announce("Double knockout!");
+        } else {
+          this.audioSystem.announce("Knockout!");
+        }
+      }
+    }
+
+    // 3. Swing whooshes & jump takeoff cues with stereo panning
     for (let i = 0; i < 2; i += 1) {
       const fighter = world.fighters[i]!;
+      const pan = Math.max(
+        -0.48,
+        Math.min(0.48, ((fighter.transform.x / world.arena.width) * 2 - 1) * 0.48),
+      );
       if (this.prevGrounded[i] && !fighter.grounded) {
         this.audioSystem.playJump();
       }
@@ -237,16 +276,16 @@ export class ArenaScene extends Phaser.Scene {
       ) {
         const def = fighter.activeAttack?.definition;
         if (fighter.state === "SPECIAL_ATTACK" && def && !def.projectile) {
-          this.audioSystem.playElementalCast(fighter.element);
+          this.audioSystem.playElementalCast(fighter.element, pan);
         } else {
-          this.audioSystem.playSwing(def?.type === "heavy" || def?.type === "special");
+          this.audioSystem.playSwing(def?.type === "heavy" || def?.type === "special", pan);
         }
       }
       this.prevFighterStates[i] = fighter.state;
       this.prevGrounded[i] = fighter.grounded;
     }
 
-    // 3. Dynamic battle BGM climax escalation on Final Round or low HP (<30%)
+    // 4. Dynamic battle BGM climax escalation on Final Round or low HP (<30%)
     const lowHp = world.fighters.some((f) => f.health > 0 && f.health / f.maxHealth <= 0.3);
     const isFinalRound = world.roundNumber >= world.roundsToWin * 2 - 1;
     this.audioSystem.setBattleIntensity(isFinalRound || lowHp);
@@ -258,6 +297,9 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.paused = false;
     useAppStore.getState().setPaused(false);
+    this.audioSystem?.setMusicDucked(false);
+    this.announcedRoundNum = 0;
+    this.announcedEndKey = "";
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
     const resetWorld = this.simulation.reset();
@@ -311,6 +353,7 @@ export class ArenaScene extends Phaser.Scene {
       this.arenaRenderer.destroy();
       this.arenaRenderer = null;
     }
+    this.audioSystem?.setMusicDucked(false);
     this.audioSystem = null;
     if (this.unsubscribeAudio) {
       this.unsubscribeAudio();

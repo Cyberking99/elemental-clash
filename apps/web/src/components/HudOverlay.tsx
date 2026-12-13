@@ -3,6 +3,7 @@ import { CHARACTER_LIST } from "@elemental-clash/game-core";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
+import { getSharedAudio } from "../game/systems/AudioSystem.js";
 import { CharacterSelectOverlay } from "./CharacterSelectOverlay.js";
 import { PauseModal } from "./PauseModal.js";
 import { ResultsOverlay } from "./ResultsOverlay.js";
@@ -232,6 +233,7 @@ export function HudOverlay() {
             type="button"
             aria-label="Pause Match"
             onClick={blurAfterClick(() => {
+              getSharedAudio().playUiSelect();
               setPaused(true);
               gameBridge.emit("set-paused", { paused: true });
             })}

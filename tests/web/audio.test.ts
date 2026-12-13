@@ -32,18 +32,23 @@ describe("AudioSystem graceful degradation and settings", () => {
       ]),
     ).not.toThrow();
 
-    // Music sequencer & dynamic SFX cues degrade cleanly headless
+    // Music sequencer, ducking, announcer & dynamic SFX cues degrade cleanly headless
+    audio.preloadAssets();
     audio.startMusic("menu");
     expect(audio.getMusicMode()).toBe("menu");
     audio.startMusic("battle");
     audio.setBattleIntensity(true);
+    audio.setMusicDucked(true);
     expect(audio.getMusicMode()).toBe("battle");
     expect(() => {
-      audio.playSwing(true);
+      audio.announce("Round 1! Fight!");
+      audio.playSwing(true, -0.3);
+      audio.playElementalCast("water", 0.25);
       audio.playCountdownTick(false);
       audio.playComboAccent(3);
       audio.playVictoryFanfare();
     }).not.toThrow();
+    audio.setMusicDucked(false);
     audio.stopMusic();
     expect(audio.getMusicMode()).toBe("none");
 

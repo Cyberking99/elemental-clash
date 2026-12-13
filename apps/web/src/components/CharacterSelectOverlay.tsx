@@ -10,6 +10,7 @@ import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST, getArenaStage } from "../game/rendering/stages.js";
+import { getSharedAudio } from "../game/systems/AudioSystem.js";
 
 const ELEMENT_AURA: Record<ElementType, string> = {
   fire: "from-orange-500/35 via-amber-500/10 to-transparent border-orange-500/50",
@@ -147,6 +148,7 @@ export function CharacterSelectOverlay() {
       const current = useAppStore.getState().selectedCharacters[slot];
       const idx = ids.indexOf(current);
       const next = ids[(idx + delta + ids.length) % ids.length]!;
+      getSharedAudio().playUiSelect();
       selectCharacter(slot, next);
     };
 
@@ -325,7 +327,10 @@ export function CharacterSelectOverlay() {
                     <div className="mt-2 flex gap-1.5">
                       <button
                         type="button"
-                        onClick={() => selectCharacter("p1", char.id)}
+                        onClick={() => {
+                          getSharedAudio().playUiSelect();
+                          selectCharacter("p1", char.id);
+                        }}
                         className={`min-h-7 flex-1 cursor-pointer rounded-xs px-1.5 text-[10px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                           isP1
                             ? "bg-orange-500 text-zinc-950"
@@ -336,7 +341,10 @@ export function CharacterSelectOverlay() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => selectCharacter("p2", char.id)}
+                        onClick={() => {
+                          getSharedAudio().playUiSelect();
+                          selectCharacter("p2", char.id);
+                        }}
                         className={`min-h-7 flex-1 cursor-pointer rounded-xs px-1.5 text-[10px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                           isP2
                             ? "bg-sky-400 text-zinc-950"

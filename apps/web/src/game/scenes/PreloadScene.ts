@@ -9,6 +9,7 @@ import {
   type FighterSpriteManifest,
 } from "../rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST } from "../rendering/stages.js";
+import { getSharedAudio } from "../systems/AudioSystem.js";
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -17,6 +18,7 @@ export class PreloadScene extends Phaser.Scene {
 
   preload(): void {
     gameBridge.emit("scene-changed", { scene: "PreloadScene" });
+    getSharedAudio().preloadAssets();
 
     const centerX = GAME_DESIGN_WIDTH / 2;
     const centerY = GAME_DESIGN_HEIGHT / 2;

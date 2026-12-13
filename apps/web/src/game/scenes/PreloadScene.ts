@@ -1,6 +1,13 @@
 import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
+import type { CharacterId } from "@elemental-clash/game-core";
 import { gameBridge } from "../bridge.js";
+import {
+  BAKED_FIGHTER_SPRITES,
+  getFighterAnimKey,
+  getFighterTextureKey,
+  type FighterSpriteManifest,
+} from "../rendering/fighterSprites.js";
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -41,9 +48,53 @@ export class PreloadScene extends Phaser.Scene {
         6,
       );
     });
+
+    // Load all baked Meshy 2.5D fighter sprite sheets
+    for (const [charId, manifest] of Object.entries(BAKED_FIGHTER_SPRITES) as Array<
+      [CharacterId, FighterSpriteManifest]
+    >) {
+      const textureKey = getFighterTextureKey(charId);
+      if (!this.textures.exists(textureKey)) {
+        this.load.spritesheet(
+          textureKey,
+          `./assets/characters/${charId}/spritesheet.webp`,
+          {
+            frameWidth: manifest.frameWidth,
+            frameHeight: manifest.frameHeight,
+          },
+        );
+      }
+    }
   }
 
   create(): void {
+    this.registerFighterAnimations();
     this.scene.start("MenuScene");
+  }
+
+  private registerFighterAnimations(): void {
+    for (const [charId, manifest] of Object.entries(BAKED_FIGHTER_SPRITES) as Array<
+      [CharacterId, FighterSpriteManifest]
+    >) {
+      const textureKey = getFighterTextureKey(charId);
+      if (!this.textures.exists(textureKey)) continue;
+
+      for (const [clipName, spec] of Object.entries(manifest.clips) as Array<
+        [keyof FighterSpriteManifest["clips"], FighterSpriteManifest["clips"]["idle"]]
+      >) {
+        const animKey = getFighterAnimKey(charId, clipName);
+        if (this.anims.exists(animKey)) continue;
+
+        this.anims.create({
+          key: animKey,
+          frames: this.anims.generateFrameNumbers(textureKey, {
+            start: spec.start,
+            end: spec.end,
+          }),
+          frameRate: spec.fps,
+          repeat: spec.repeat,
+        });
+      }
+    }
   }
 }

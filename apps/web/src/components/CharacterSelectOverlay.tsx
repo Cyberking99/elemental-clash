@@ -8,6 +8,7 @@ import {
 } from "@elemental-clash/game-core";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
+import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 
 const ELEMENT_BADGE_CLASSES: Record<ElementType, string> = {
   fire: "border-orange-500/60 bg-orange-500/15 text-orange-300",
@@ -54,27 +55,39 @@ function FighterSummaryCard({
   isP1: boolean;
   character: CharacterDefinition;
 }) {
+  const portraitUrl = getFighterPortraitUrl(character.id);
   return (
     <div
       className={`rounded-2xl border bg-slate-900/85 p-4 backdrop-blur-md ${ELEMENT_RING_CLASSES[character.element]}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`text-xs font-black uppercase tracking-[0.22em] ${isP1 ? "text-orange-400" : "text-sky-400"}`}
-        >
-          {label}
-        </span>
-        <span
-          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ELEMENT_BADGE_CLASSES[character.element]}`}
-        >
-          {character.element}
-        </span>
+      <div className="flex items-start gap-4">
+        {portraitUrl && (
+          <img
+            src={portraitUrl}
+            alt={character.name}
+            className="h-24 w-24 shrink-0 rounded-xl border border-slate-700/80 bg-slate-950/90 object-cover object-top"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`text-xs font-black uppercase tracking-[0.22em] ${isP1 ? "text-orange-400" : "text-sky-400"}`}
+            >
+              {label}
+            </span>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ELEMENT_BADGE_CLASSES[character.element]}`}
+            >
+              {character.element}
+            </span>
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <h3 className="text-2xl font-black text-white">{character.name}</h3>
+            <span className="text-xs font-semibold text-slate-400">{character.title}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-300 leading-relaxed">{character.description}</p>
+        </div>
       </div>
-      <div className="mt-1.5 flex items-baseline gap-2">
-        <h3 className="text-2xl font-black text-white">{character.name}</h3>
-        <span className="text-xs font-semibold text-slate-400">{character.title}</span>
-      </div>
-      <p className="mt-1 text-xs text-slate-300 leading-relaxed">{character.description}</p>
       <div className="mt-3 flex flex-col gap-1">
         <RatingBar label="Power" value={character.ratings.power} />
         <RatingBar label="Speed" value={character.ratings.speed} />

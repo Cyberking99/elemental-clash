@@ -1,6 +1,12 @@
 import Phaser from "phaser";
 import type { ArenaBoundsConfig } from "@elemental-clash/shared";
 import { isAttackInActiveWindow, type FighterCoreState } from "@elemental-clash/game-core";
+import {
+  BAKED_FIGHTER_SPRITES,
+  getFighterAnimKey,
+  getFighterTextureKey,
+  type FighterSpriteManifest,
+} from "../rendering/fighterSprites.js";
 
 interface FighterPalette {
   bodyFill: number;
@@ -44,24 +50,34 @@ const ELEMENT_PALETTES: Record<FighterCoreState["element"], FighterPalette> = {
 export class PlaceholderFighterView {
   private readonly arena: ArenaBoundsConfig;
   private readonly palette: FighterPalette;
+  private readonly spriteManifest: FighterSpriteManifest | null;
 
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly container: Phaser.GameObjects.Container;
   private readonly bodyGraphics: Phaser.GameObjects.Graphics;
+  private readonly overlayGraphics: Phaser.GameObjects.Graphics;
+  private readonly sprite: Phaser.GameObjects.Sprite | null;
   private readonly nameLabel: Phaser.GameObjects.Text;
   private readonly stateLabel: Phaser.GameObjects.Text;
 
   private lastPoseSignature = "";
+  private lastPlayedAnimKey = "";
+  private lastAttackInstanceId: number | null = null;
 
   constructor(scene: Phaser.Scene, arena: ArenaBoundsConfig, initial: FighterCoreState) {
     this.arena = arena;
     this.palette = ELEMENT_PALETTES[initial.element];
 
+    const manifest = BAKED_FIGHTER_SPRITES[initial.characterId] ?? null;
+    const textureKey = getFighterTextureKey(initial.characterId);
+    const hasTexture = manifest !== null && scene.textures.exists(textureKey);
+    this.spriteManifest = hasTexture ? manifest : null;
+
     this.shadow = scene.add
       .ellipse(
         initial.transform.x,
         arena.groundY + initial.transform.laneY,
-        initial.width * 1.15,
+        initial.width * 1.25,
         30,
         0x020617,
         0.55,
@@ -69,6 +85,16 @@ export class PlaceholderFighterView {
       .setDepth(50);
 
     this.bodyGraphics = scene.add.graphics();
+    this.overlayGraphics = scene.add.graphics();
+
+    if (this.spriteManifest) {
+      this.sprite = scene.add
+        .sprite(0, 0, textureKey, 0)
+        .setOrigin(this.spriteManifest.originX, this.spriteManifest.originY)
+        .setScale(this.spriteManifest.displayScale);
+    } else {
+      this.sprite = null;
+    }
 
     this.nameLabel = scene.add
       .text(0, 0, `${initial.slot.toUpperCase()} · ${initial.name.toUpperCase()}`, {
@@ -91,20 +117,27 @@ export class PlaceholderFighterView {
       })
       .setOrigin(0.5, 1);
 
+    const children: Phaser.GameObjects.GameObject[] = [this.bodyGraphics];
+    if (this.sprite) {
+      children.push(this.sprite);
+    }
+    children.push(this.overlayGraphics, this.nameLabel, this.stateLabel);
+
     this.container = scene.add.container(
       initial.transform.x,
       arena.groundY + initial.transform.laneY - initial.transform.jumpHeight,
-      [this.bodyGraphics, this.nameLabel, this.stateLabel],
+      children,
     );
 
-    this.sync(initial);
+    this.sync(initial, 0);
   }
 
   sync(fighter: FighterCoreState, timeMs = 0): void {
     const floorScreenY = this.arena.groundY + fighter.transform.laneY;
-    // Subtle procedural idle breath / walk stride bob (visual only — never alters game-core coordinates!)
-    const bobOffset =
-      fighter.state === "WALKING"
+    // Procedural bob only for fallback silhouettes; baked sprites already animate smoothly
+    const bobOffset = this.sprite
+      ? 0
+      : fighter.state === "WALKING"
         ? Math.abs(Math.sin(timeMs * 0.015)) * 7
         : fighter.state === "IDLE"
           ? Math.sin(timeMs * 0.0045) * 3
@@ -128,11 +161,16 @@ export class PlaceholderFighterView {
     const attackPhase = this.getAttackPhase(fighter);
     const hitFlash = fighter.hitstunFrames > 0 && fighter.hitstunFrames % 4 >= 2;
     const ultimateAura = fighter.energy >= 100 || fighter.state === "ULTIMATE";
-    const signature = `${fighter.height}|${fighter.facing}|${fighter.state}|${attackPhase}|${hitFlash}|${ultimateAura}`;
+    const facingArrow = fighter.facing === "right" ? "→" : "←";
 
+    if (this.sprite && this.spriteManifest) {
+      this.syncBakedSprite(fighter, hitFlash, ultimateAura, facingArrow);
+      return;
+    }
+
+    const signature = `${fighter.height}|${fighter.facing}|${fighter.state}|${attackPhase}|${hitFlash}|${ultimateAura}`;
     if (signature !== this.lastPoseSignature) {
       this.redrawSilhouette(fighter, attackPhase, hitFlash, ultimateAura);
-      const facingArrow = fighter.facing === "right" ? "→" : "←";
       const labelHeight = fighter.state === "DEFEATED" ? 72 : fighter.height;
       this.nameLabel.setPosition(0, -labelHeight - 24);
       this.stateLabel.setPosition(0, -labelHeight - 5);
@@ -144,6 +182,114 @@ export class PlaceholderFighterView {
   destroy(): void {
     this.shadow.destroy();
     this.container.destroy(true);
+  }
+
+  private syncBakedSprite(
+    fighter: FighterCoreState,
+    hitFlash: boolean,
+    ultimateAura: boolean,
+    facingArrow: string,
+  ): void {
+    const sprite = this.sprite!;
+    const manifest = this.spriteManifest!;
+
+    sprite.setFlipX(fighter.facing === "left");
+
+    // Subtle visual crouch squash while grounded & crouching
+    const scaleY =
+      fighter.state === "CROUCHING"
+        ? manifest.displayScale * 0.72
+        : manifest.displayScale;
+    const scaleX =
+      fighter.state === "CROUCHING"
+        ? manifest.displayScale * 1.08
+        : manifest.displayScale;
+    sprite.setScale(scaleX, scaleY);
+
+    // Crisp hit flash / ultimate glow tint
+    if (hitFlash) {
+      sprite.setTintFill(0xfef2f2);
+    } else if (fighter.state === "ULTIMATE") {
+      sprite.setTint(0xfef08a);
+    } else {
+      sprite.clearTint();
+    }
+
+    const desiredClip = this.resolveSpriteClip(fighter);
+    const animKey = getFighterAnimKey(fighter.characterId, desiredClip);
+    const attackId = fighter.activeAttack?.instanceId ?? null;
+    const isNewAttack = attackId !== null && attackId !== this.lastAttackInstanceId;
+
+    if (animKey !== this.lastPlayedAnimKey || isNewAttack) {
+      if (sprite.anims.animationManager.exists(animKey)) {
+        sprite.play(animKey, !isNewAttack);
+      }
+      this.lastPlayedAnimKey = animKey;
+      this.lastAttackInstanceId = attackId;
+    }
+
+    // Aura behind sprite & guard shield in front of sprite
+    const overlaySig = `${fighter.facing}|${fighter.state}|${ultimateAura}|${fighter.height}`;
+    if (overlaySig !== this.lastPoseSignature) {
+      this.bodyGraphics.clear();
+      this.overlayGraphics.clear();
+
+      const dir = fighter.facing === "right" ? 1 : -1;
+      const height = fighter.height;
+      const width = fighter.width;
+
+      if (ultimateAura && fighter.state !== "DEFEATED") {
+        this.bodyGraphics.fillStyle(
+          this.palette.bodyStroke,
+          fighter.state === "ULTIMATE" ? 0.3 : 0.16,
+        );
+        this.bodyGraphics.fillEllipse(0, -height * 0.54, width * 1.55, height * 1.18);
+        this.bodyGraphics.lineStyle(3, 0xfef08a, fighter.state === "ULTIMATE" ? 0.92 : 0.5);
+        this.bodyGraphics.strokeEllipse(0, -height * 0.54, width * 1.4, height * 1.1);
+      }
+
+      if (fighter.state === "BLOCKING") {
+        const shieldX = dir * (width * 0.68);
+        this.overlayGraphics.fillStyle(0x38bdf8, 0.22);
+        this.overlayGraphics.fillRoundedRect(shieldX - 9, -height + 16, 18, height - 32, 8);
+        this.overlayGraphics.lineStyle(4, 0x7dd3fc, 0.95);
+        this.overlayGraphics.strokeRoundedRect(shieldX - 9, -height + 16, 18, height - 32, 8);
+      }
+
+      const labelHeight = fighter.state === "DEFEATED" ? 84 : height + 26;
+      this.nameLabel.setPosition(0, -labelHeight - 24);
+      this.stateLabel.setPosition(0, -labelHeight - 5);
+      this.stateLabel.setText(`${fighter.state} ${facingArrow}`);
+      this.lastPoseSignature = overlaySig;
+    }
+  }
+
+  private resolveSpriteClip(
+    fighter: FighterCoreState,
+  ): keyof FighterSpriteManifest["clips"] {
+    switch (fighter.state) {
+      case "DEFEATED":
+        return "ko";
+      case "HITSTUN":
+      case "KNOCKBACK":
+        return "hit";
+      case "BLOCKING":
+        return "block";
+      case "ULTIMATE":
+      case "SPECIAL_ATTACK":
+        return "special";
+      case "ATTACKING":
+        return fighter.activeAttack?.definition.type === "heavy" ? "heavy" : "light";
+      case "JUMPING":
+        return "jump";
+      case "WALKING":
+        return "walk";
+      case "CROUCHING":
+        return "block";
+      case "IDLE":
+      default:
+        return "idle";
+    }
   }
 
   private getAttackPhase(fighter: FighterCoreState): "none" | "startup" | "active" | "recovery" {
@@ -166,7 +312,6 @@ export class PlaceholderFighterView {
     const dir = fighter.facing === "right" ? 1 : -1;
 
     if (fighter.state === "DEFEATED") {
-      // Downed horizontal silhouette on the arena floor
       g.fillStyle(0x1e293b, 0.95);
       g.lineStyle(3, this.palette.bodyStroke, 0.65);
       g.fillRoundedRect(-76, -42, 130, 36, 12);
@@ -195,7 +340,6 @@ export class PlaceholderFighterView {
     const bodyStroke = hitFlash ? 0xef4444 : this.palette.bodyStroke;
     const headFill = hitFlash ? 0xfee2e2 : this.palette.headFill;
 
-    // Slight body lean for startup windup, active lunge, or hitstun recoil
     const leanX = isHit
       ? -dir * 14
       : attackPhase === "startup"
@@ -230,7 +374,6 @@ export class PlaceholderFighterView {
 
     // Distinct elemental silhouette accents per warrior
     if (fighter.element === "earth") {
-      // Heavy beveled stone shoulder pauldrons for Doran
       g.fillStyle(0x3f6212, 1);
       g.lineStyle(2.5, 0xa3e635, 0.95);
       g.fillRoundedRect(leanX - torsoWidth * 0.68, torsoTopY - 4, 24, 30, 6);
@@ -238,7 +381,6 @@ export class PlaceholderFighterView {
       g.fillRoundedRect(leanX + torsoWidth * 0.68 - 24, torsoTopY - 4, 24, 30, 6);
       g.strokeRoundedRect(leanX + torsoWidth * 0.68 - 24, torsoTopY - 4, 24, 30, 6);
     } else if (fighter.element === "air" || fighter.element === "water") {
-      // Flowing elemental scarf/ribbon trailing behind Aeris & Mira
       g.fillStyle(this.palette.bodyStroke, 0.85);
       g.fillTriangle(
         leanX - dir * 12,
@@ -249,7 +391,6 @@ export class PlaceholderFighterView {
         torsoTopY + 26,
       );
     } else if (fighter.element === "fire") {
-      // Fiery shoulder flare accents for Kael
       g.fillStyle(0xf97316, 0.85);
       g.fillTriangle(
         leanX - dir * 24,
@@ -268,7 +409,6 @@ export class PlaceholderFighterView {
     g.fillCircle(leanX, headCenterY, headRadius);
     g.strokeCircle(leanX, headCenterY, headRadius);
 
-    // Fire flame crown crest for Kael
     if (fighter.element === "fire") {
       g.fillStyle(0xfef08a, 0.95);
       g.fillTriangle(
@@ -286,7 +426,7 @@ export class PlaceholderFighterView {
     const visorX = leanX + (dir > 0 ? 4 : -20);
     g.fillRoundedRect(visorX, headCenterY - 6, 16, 8, 3);
 
-    // Leading strike fist (pulls back in startup, thrusts out on active frames)
+    // Leading strike fist
     const fistExtension =
       attackPhase === "active"
         ? isSpecial

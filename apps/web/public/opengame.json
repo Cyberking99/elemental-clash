@@ -1,0 +1,10 @@
+{
+  "name": "Elemental Clash",
+  "leaderboards": [
+    {
+      "key": "match-score",
+      "label": "Match Score",
+      "order": "desc"
+    }
+  ]
+}

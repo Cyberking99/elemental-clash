@@ -20,6 +20,7 @@ export function HudOverlay() {
   const audioMuted = useAppStore((state) => state.audioMuted);
   const audioVolume = useAppStore((state) => state.audioVolume);
   const keyBindings = useAppStore((state) => state.keyBindings);
+  const platformPlayer = useAppStore((state) => state.platformPlayer);
   const toggleControls = useAppStore((state) => state.toggleControls);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
@@ -33,9 +34,16 @@ export function HudOverlay() {
       {activeScene === "MenuScene" && (
         <div className="pointer-events-none fixed inset-0 flex flex-col items-center justify-between px-6 py-10">
           <div className="flex flex-col items-center text-center gap-3 mt-4">
-            <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-amber-300">
-              OpenGame Jam · Local 1v1 Arena
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-amber-300">
+                OpenGame Jam · Local 1v1 Arena
+              </span>
+              {platformPlayer?.signedIn && platformPlayer.handle && (
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                  @{platformPlayer.handle}
+                </span>
+              )}
+            </div>
             <h1 className="text-5xl sm:text-7xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
               ELEMENTAL CLASH
             </h1>

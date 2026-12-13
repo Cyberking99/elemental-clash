@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter @elemental-clash/web dev",
     "build": "pnpm --filter @elemental-clash/web build",
+    "validate:build": "node scripts/validate-build.mjs",
     "preview": "pnpm --filter @elemental-clash/web preview",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

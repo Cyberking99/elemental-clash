@@ -12,6 +12,7 @@
   "dependencies": {
     "@elemental-clash/game-core": "workspace:*",
     "@elemental-clash/shared": "workspace:*",
+    "@opengamehq/sdk": "^0.5.1",
     "phaser": "^3.88.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

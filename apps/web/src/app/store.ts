@@ -9,6 +9,7 @@ import {
   type TwoPlayerKeyBindings,
 } from "@elemental-clash/shared";
 import type { CharacterId } from "@elemental-clash/game-core";
+import type { PlatformPlayerInfo } from "../platform/opengame.js";
 
 const STORAGE_KEY = "elemental-clash-settings-v1";
 
@@ -49,17 +50,20 @@ interface AppUiState {
   audioVolume: number;
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
+  platformPlayer: PlatformPlayerInfo | null;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   toggleControls: () => void;
   setSettingsOpen: (open: boolean) => void;
   setDebugHitboxes: (enabled: boolean) => void;
   toggleMute: () => void;
+  setAudioMuted: (muted: boolean) => void;
   setAudioVolume: (volume: number) => void;
   rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
   resetKeyBindings: () => TwoPlayerKeyBindings;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
+  setPlatformPlayer: (player: PlatformPlayerInfo | null) => void;
 }
 
 /**
@@ -78,6 +82,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
     p2: "mira",
   },
   matchSummary: null,
+  platformPlayer: null,
   keyBindings: initialPersisted.keyBindings ?? DEFAULT_KEY_BINDINGS,
   setActiveScene: (scene) =>
     set((state) => ({
@@ -98,6 +103,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       });
       return { audioMuted };
     }),
+  setAudioMuted: (audioMuted) => set({ audioMuted }),
   setAudioVolume: (volume) =>
     set((state) => {
       const clamped = Math.max(0, Math.min(1, volume));
@@ -139,4 +145,5 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       },
     })),
   setMatchSummary: (summary) => set({ matchSummary: summary }),
+  setPlatformPlayer: (player) => set({ platformPlayer: player }),
 }));

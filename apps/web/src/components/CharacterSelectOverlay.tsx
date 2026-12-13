@@ -9,20 +9,20 @@ import {
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
-import { ARENA_STAGE_LIST } from "../game/rendering/stages.js";
+import { ARENA_STAGE_LIST, getArenaStage } from "../game/rendering/stages.js";
 
-const ELEMENT_BADGE_CLASSES: Record<ElementType, string> = {
-  fire: "border-orange-500/60 bg-orange-500/15 text-orange-300",
-  water: "border-sky-400/60 bg-sky-500/15 text-sky-300",
-  earth: "border-lime-400/60 bg-lime-500/15 text-lime-300",
-  air: "border-slate-300/60 bg-slate-400/15 text-slate-100",
+const ELEMENT_AURA: Record<ElementType, string> = {
+  fire: "from-orange-500/35 via-amber-500/10 to-transparent border-orange-500/50",
+  water: "from-sky-400/35 via-cyan-500/10 to-transparent border-sky-400/50",
+  earth: "from-lime-400/35 via-emerald-600/10 to-transparent border-lime-400/50",
+  air: "from-violet-300/35 via-slate-300/10 to-transparent border-violet-300/50",
 };
 
-const ELEMENT_RING_CLASSES: Record<ElementType, string> = {
-  fire: "border-orange-500 shadow-[0_0_24px_rgba(249,115,22,0.3)]",
-  water: "border-sky-400 shadow-[0_0_24px_rgba(56,189,248,0.3)]",
-  earth: "border-lime-400 shadow-[0_0_24px_rgba(163,230,53,0.3)]",
-  air: "border-slate-200 shadow-[0_0_24px_rgba(226,232,240,0.28)]",
+const ELEMENT_TEXT: Record<ElementType, string> = {
+  fire: "text-orange-300",
+  water: "text-sky-300",
+  earth: "text-lime-300",
+  air: "text-violet-200",
 };
 
 const DIFFICULTIES: readonly { id: CpuDifficulty; label: string }[] = [
@@ -31,15 +31,15 @@ const DIFFICULTIES: readonly { id: CpuDifficulty; label: string }[] = [
   { id: "hard", label: "Hard" },
 ];
 
-function RatingBar({ label, value }: { label: string; value: number }) {
+function StatPips({ label, value, alignRight }: { label: string; value: number; alignRight?: boolean }) {
   return (
-    <div className="flex items-center gap-2 text-[11px]">
-      <span className="w-14 text-slate-400 uppercase tracking-wider">{label}</span>
+    <div className={`flex items-center gap-2 text-[10px] ${alignRight ? "flex-row-reverse" : ""}`}>
+      <span className="w-8 font-bold uppercase tracking-wider text-zinc-400">{label}</span>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((pip) => (
           <span
             key={pip}
-            className={`h-2 w-5 rounded-sm ${pip <= value ? "bg-amber-400" : "bg-slate-800"}`}
+            className={`h-1.5 w-4 rounded-xs ${pip <= value ? "bg-amber-400" : "bg-zinc-800"}`}
           />
         ))}
       </div>
@@ -47,61 +47,79 @@ function RatingBar({ label, value }: { label: string; value: number }) {
   );
 }
 
-function FighterSummaryCard({
-  label,
+function FighterFaceOffPanel({
+  slotLabel,
   isP1,
   character,
 }: {
-  label: string;
+  slotLabel: string;
   isP1: boolean;
   character: CharacterDefinition;
 }) {
   const portraitUrl = getFighterPortraitUrl(character.id);
+  const alignRight = !isP1;
+
   return (
     <div
-      className={`rounded-2xl border bg-slate-900/85 p-4 backdrop-blur-md ${ELEMENT_RING_CLASSES[character.element]}`}
+      className={`relative flex items-center gap-4 overflow-hidden rounded-xl border bg-gradient-to-b bg-zinc-950/80 p-4 backdrop-blur-md ${ELEMENT_AURA[character.element]} ${
+        alignRight ? "flex-row-reverse text-right" : "text-left"
+      }`}
     >
-      <div className="flex items-start gap-4">
-        {portraitUrl && (
-          <img
-            src={portraitUrl}
-            alt={character.name}
-            className="h-24 w-24 shrink-0 rounded-xl border border-slate-700/80 bg-slate-950/90 object-cover object-top"
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`text-xs font-black uppercase tracking-[0.22em] ${isP1 ? "text-orange-400" : "text-sky-400"}`}
-            >
-              {label}
-            </span>
-            <span
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ELEMENT_BADGE_CLASSES[character.element]}`}
-            >
-              {character.element}
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <h3 className="text-2xl font-black text-white">{character.name}</h3>
-            <span className="text-xs font-semibold text-slate-400">{character.title}</span>
-          </div>
-          <p className="mt-1 text-xs text-slate-300 leading-relaxed">{character.description}</p>
+      {/* Towering Face-Off Portrait (mirrored for P2 so fighters stare each other down) */}
+      <div className="relative shrink-0">
+        <div
+          className={`h-36 w-32 sm:h-48 sm:w-44 overflow-hidden rounded-lg border border-amber-500/30 bg-gradient-to-t from-black via-zinc-900/90 to-zinc-950 shadow-2xl`}
+        >
+          {portraitUrl && (
+            <img
+              src={portraitUrl}
+              alt={character.name}
+              className={`h-full w-full object-cover object-top transition duration-200 ${
+                alignRight ? "-scale-x-100" : ""
+              }`}
+            />
+          )}
+        </div>
+        <div
+          className={`absolute -top-2 ${
+            isP1 ? "-left-2 bg-orange-500" : "-right-2 bg-sky-400"
+          } rounded px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-950 shadow`}
+        >
+          {slotLabel}
         </div>
       </div>
-      <div className="mt-3 flex flex-col gap-1">
-        <RatingBar label="Power" value={character.ratings.power} />
-        <RatingBar label="Speed" value={character.ratings.speed} />
-        <RatingBar label="Defense" value={character.ratings.defense} />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2.5 text-[11px]">
+
+      {/* Fighter Identity, Stats & Signature Moves */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
         <div>
-          <div className="text-slate-500 uppercase tracking-wider">Special (20E)</div>
-          <div className="font-bold text-slate-200">{character.specialName}</div>
+          <div
+            className={`text-[10px] font-black uppercase tracking-[0.26em] ${ELEMENT_TEXT[character.element]}`}
+          >
+            {character.element} · {character.archetype}
+          </div>
+          <h3 className="mt-0.5 text-2xl sm:text-3xl font-black uppercase tracking-wider text-white leading-none">
+            {character.name}
+          </h3>
+          <div className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-amber-300/90">
+            {character.title}
+          </div>
         </div>
-        <div>
-          <div className="text-slate-500 uppercase tracking-wider">Ultimate (100E)</div>
-          <div className="font-bold text-amber-300">{character.ultimateName}</div>
+
+        <div className="flex flex-col gap-1">
+          <StatPips label="PWR" value={character.ratings.power} alignRight={alignRight} />
+          <StatPips label="SPD" value={character.ratings.speed} alignRight={alignRight} />
+          <StatPips label="DEF" value={character.ratings.defense} alignRight={alignRight} />
+        </div>
+
+        <div className="mt-1 border-t border-zinc-800/90 pt-2 text-[11px]">
+          <div className="text-zinc-400">
+            Special:{" "}
+            <strong className="text-zinc-100">{character.specialName}</strong>
+          </div>
+          <div className="text-zinc-400">
+            Ultimate:{" "}
+            <strong className="text-amber-300">{character.ultimateName}</strong>
+          </div>
         </div>
       </div>
     </div>
@@ -121,6 +139,7 @@ export function CharacterSelectOverlay() {
   const isSolo = gameMode === "solo";
   const p1Char = getCharacterDefinition(selected.p1);
   const p2Char = getCharacterDefinition(selected.p2);
+  const activeStage = getArenaStage(selectedStage);
 
   useEffect(() => {
     const ids: CharacterId[] = CHARACTER_LIST.map((c) => c.id);
@@ -164,59 +183,60 @@ export function CharacterSelectOverlay() {
   }, [selectCharacter, setSelectedStage]);
 
   return (
-    <div className="fixed inset-0 flex flex-col justify-between px-6 py-5 sm:px-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="fixed inset-0 flex flex-col justify-between bg-gradient-to-b from-black/80 via-black/45 to-black/90 px-5 py-4 sm:px-9">
+      {/* Top Burnished Gold MK Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-3">
         <button
           type="button"
           onClick={() => gameBridge.emit("return-to-menu", undefined)}
-          className="cursor-pointer rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-300 transition hover:bg-slate-800"
+          className="min-h-10 cursor-pointer rounded border border-zinc-700 bg-zinc-950/85 px-4 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-zinc-300 transition hover:border-amber-400 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         >
-          ← Back
+          ← Menu
         </button>
 
         <div className="text-center">
-          <div className="text-[11px] font-bold uppercase tracking-[0.28em] text-amber-300">
-            {isSolo ? `Solo vs. CPU (${cpuDifficulty})` : "Local Versus · 2 Players"} · Best of 3
+          <div className="text-[10px] font-black uppercase tracking-[0.32em] text-amber-400">
+            {isSolo ? `Solo Tower · ${cpuDifficulty}` : "Local Versus · 2 Players"} · Best of 3
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-            CHOOSE YOUR WARRIORS
+          <h2 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-2xl sm:text-4xl font-black uppercase tracking-[0.1em] text-transparent">
+            SELECT YOUR FIGHTER
           </h2>
         </div>
 
-        {/* Mode & CPU Difficulty quick switch */}
+        {/* Mode & CPU Difficulty Switch */}
         <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-slate-700 bg-slate-900/85 p-0.5 text-[11px] font-bold">
+          <div className="flex rounded border border-zinc-700 bg-zinc-950/90 p-0.5 text-[11px] font-black">
             <button
               type="button"
               onClick={() => setGameMode("solo")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 uppercase transition ${
-                isSolo ? "bg-amber-400 text-slate-950" : "text-slate-300 hover:text-white"
+              className={`min-h-8 cursor-pointer rounded-xs px-3 py-1 uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                isSolo ? "bg-amber-400 text-zinc-950" : "text-zinc-300 hover:text-white"
               }`}
             >
-              Solo CPU
+              Solo
             </button>
             <button
               type="button"
               onClick={() => setGameMode("local")}
-              className={`cursor-pointer rounded-md px-2.5 py-1 uppercase transition ${
-                !isSolo ? "bg-sky-400 text-slate-950" : "text-slate-300 hover:text-white"
+              className={`min-h-8 cursor-pointer rounded-xs px-3 py-1 uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                !isSolo ? "bg-sky-400 text-zinc-950" : "text-zinc-300 hover:text-white"
               }`}
             >
-              Local 2P
+              2P
             </button>
           </div>
 
           {isSolo && (
-            <div className="flex rounded-lg border border-slate-700 bg-slate-900/85 p-0.5 text-[11px] font-bold">
+            <div className="flex rounded border border-zinc-700 bg-zinc-950/90 p-0.5 text-[11px] font-black">
               {DIFFICULTIES.map((diff) => (
                 <button
                   key={diff.id}
                   type="button"
                   onClick={() => setCpuDifficulty(diff.id)}
-                  className={`cursor-pointer rounded-md px-2 py-1 uppercase transition ${
+                  className={`min-h-8 cursor-pointer rounded-xs px-2.5 py-1 uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                     cpuDifficulty === diff.id
-                      ? "bg-orange-500 text-slate-950"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-orange-500 text-zinc-950"
+                      : "text-zinc-300 hover:text-white"
                   }`}
                 >
                   {diff.label}
@@ -227,72 +247,112 @@ export function CharacterSelectOverlay() {
         </div>
       </div>
 
-      {/* P1 & P2/CPU Previews */}
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 md:grid-cols-2 gap-4">
-        <FighterSummaryCard label={isSolo ? "You (Player 1)" : "Player 1"} isP1 character={p1Char} />
-        <FighterSummaryCard
-          label={isSolo ? `CPU Opponent · ${cpuDifficulty.toUpperCase()}` : "Player 2"}
-          isP1={false}
-          character={p2Char}
-        />
+      {/* Center MK Face-Off Stage: P1  [VS + Stage]  P2 */}
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-4 lg:grid-cols-11">
+        <div className="lg:col-span-5">
+          <FighterFaceOffPanel
+            slotLabel={isSolo ? "YOU · P1" : "P1"}
+            isP1
+            character={p1Char}
+          />
+        </div>
+
+        {/* Center Forged VS Medallion */}
+        <div className="hidden lg:flex lg:col-span-1 flex-col items-center justify-center gap-2">
+          <div className="flex h-16 w-16 rotate-45 items-center justify-center border-2 border-amber-400 bg-zinc-950 shadow-[0_0_28px_rgba(251,191,36,0.45)]">
+            <span className="-rotate-45 bg-gradient-to-b from-amber-100 to-orange-500 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
+              VS
+            </span>
+          </div>
+          <span className="mt-1 text-center text-[10px] font-black uppercase tracking-[0.2em] text-amber-300/80">
+            {activeStage.name}
+          </span>
+        </div>
+
+        <div className="lg:col-span-5">
+          <FighterFaceOffPanel
+            slotLabel={isSolo ? `CPU · ${cpuDifficulty.toUpperCase()}` : "P2"}
+            isP1={false}
+            character={p2Char}
+          />
+        </div>
       </div>
 
-      {/* 4-Warrior Roster Grid */}
-      <div className="mx-auto w-full max-w-5xl">
+      {/* Bottom Classic MK Portrait Roster Grid + Arena Selector + FIGHT CTA */}
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
+        {/* 4-Warrior MK Portrait Tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {CHARACTER_LIST.map((char) => {
             const isP1 = selected.p1 === char.id;
             const isP2 = selected.p2 === char.id;
+            const portraitUrl = getFighterPortraitUrl(char.id);
+            const activeRing =
+              isP1 && isP2
+                ? "border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.4)]"
+                : isP1
+                  ? "border-orange-500 shadow-[0_0_22px_rgba(249,115,22,0.38)]"
+                  : isP2
+                    ? "border-sky-400 shadow-[0_0_22px_rgba(56,189,248,0.38)]"
+                    : "border-zinc-700/80 hover:border-zinc-500";
+
             return (
               <div
                 key={char.id}
-                className={`rounded-xl border bg-slate-900/85 p-3 transition ${
-                  isP1 || isP2 ? ELEMENT_RING_CLASSES[char.element] : "border-slate-700/80"
-                }`}
+                className={`relative overflow-hidden rounded-lg border-2 bg-zinc-950/90 transition ${activeRing}`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black text-white">{char.name}</span>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${ELEMENT_BADGE_CLASSES[char.element]}`}
-                  >
-                    {char.element}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{char.archetype}</div>
-                <div className="mt-2.5 flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => selectCharacter("p1", char.id)}
-                    className={`flex-1 cursor-pointer rounded-md py-1 text-[11px] font-extrabold uppercase tracking-wider transition ${
-                      isP1
-                        ? "bg-orange-500 text-slate-950"
-                        : "border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                    }`}
-                  >
-                    {isP1 ? (isSolo ? "You ✓" : "P1 ✓") : isSolo ? "Pick You" : "Pick P1"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => selectCharacter("p2", char.id)}
-                    className={`flex-1 cursor-pointer rounded-md py-1 text-[11px] font-extrabold uppercase tracking-wider transition ${
-                      isP2
-                        ? "bg-sky-400 text-slate-950"
-                        : "border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-                    }`}
-                  >
-                    {isP2 ? (isSolo ? "CPU ✓" : "P2 ✓") : isSolo ? "Pick CPU" : "Pick P2"}
-                  </button>
+                <div className="relative flex items-center gap-3 p-2.5">
+                  {portraitUrl && (
+                    <img
+                      src={portraitUrl}
+                      alt={char.name}
+                      className="h-16 w-16 shrink-0 rounded border border-zinc-800 bg-zinc-900 object-cover object-top"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-black uppercase tracking-wider text-white">
+                      {char.name}
+                    </div>
+                    <div
+                      className={`text-[10px] font-bold uppercase tracking-[0.18em] ${ELEMENT_TEXT[char.element]}`}
+                    >
+                      {char.element}
+                    </div>
+                    <div className="mt-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => selectCharacter("p1", char.id)}
+                        className={`min-h-7 flex-1 cursor-pointer rounded-xs px-1.5 text-[10px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                          isP1
+                            ? "bg-orange-500 text-zinc-950"
+                            : "border border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                        }`}
+                      >
+                        {isP1 ? "P1 ✓" : "P1"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectCharacter("p2", char.id)}
+                        className={`min-h-7 flex-1 cursor-pointer rounded-xs px-1.5 text-[10px] font-black uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                          isP2
+                            ? "bg-sky-400 text-zinc-950"
+                            : "border border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                        }`}
+                      >
+                        {isP2 ? (isSolo ? "CPU ✓" : "P2 ✓") : isSolo ? "CPU" : "P2"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Selectable Arena Stages + Start Battle */}
-        <div className="mt-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
-              Arena
+        {/* Bottom Arena Selection Strip & Forged FIGHT! CTA */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-zinc-950/90 px-4 py-2.5 backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-400">
+              Select Arena
             </span>
             <div className="flex gap-2">
               {ARENA_STAGE_LIST.map((stage) => {
@@ -302,22 +362,22 @@ export function CharacterSelectOverlay() {
                     key={stage.id}
                     type="button"
                     onClick={() => setSelectedStage(stage.id)}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition ${
+                    className={`flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border-2 px-2.5 py-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                       active
-                        ? "border-amber-400 bg-amber-400/15 shadow-[0_0_16px_rgba(251,191,36,0.28)]"
-                        : "border-slate-700/80 bg-slate-900/80 hover:border-slate-500"
+                        ? "border-amber-400 bg-amber-400/15 shadow-[0_0_18px_rgba(251,191,36,0.3)]"
+                        : "border-zinc-800 bg-zinc-900/80 hover:border-zinc-600"
                     }`}
                   >
                     <img
                       src={stage.bgAssetPath}
                       alt={stage.name}
-                      className="h-9 w-16 rounded object-cover border border-slate-700/80"
+                      className="h-9 w-16 rounded border border-zinc-700 object-cover"
                     />
                     <div className="pr-1">
-                      <div className="text-xs font-extrabold text-white leading-tight">
+                      <div className="text-xs font-black uppercase tracking-wider text-white leading-tight">
                         {stage.name}
                       </div>
-                      <div className="text-[10px] font-semibold text-amber-300/90">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-300/90">
                         {stage.elementsTag}
                       </div>
                     </div>
@@ -331,14 +391,15 @@ export function CharacterSelectOverlay() {
             <button
               type="button"
               onClick={() => gameBridge.emit("start-local-match", undefined)}
-              className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-400 to-sky-400 px-8 py-2.5 text-sm sm:text-base font-black uppercase tracking-widest text-slate-950 shadow-[0_0_28px_rgba(245,158,11,0.38)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
+              className="min-h-12 cursor-pointer rounded-lg border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-10 py-2.5 text-base font-black uppercase tracking-[0.22em] text-zinc-950 shadow-[0_0_32px_rgba(245,158,11,0.45)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              Start Battle · Enter
+              FIGHT! · ENTER
             </button>
-            <p className="text-[10px] text-slate-400">
-              {isSolo ? "You" : "P1"}: <kbd className="rounded bg-slate-800 px-1 text-slate-200">A/D</kbd> ·{" "}
-              {isSolo ? "CPU" : "P2"}: <kbd className="rounded bg-slate-800 px-1 text-slate-200">←/→</kbd> ·{" "}
-              Stage: <kbd className="rounded bg-slate-800 px-1 text-slate-200">Tab</kbd>
+            <p className="text-[10px] uppercase tracking-wider text-zinc-400">
+              P1: <kbd className="rounded bg-zinc-800 px-1 text-zinc-200">A/D</kbd> ·{" "}
+              {isSolo ? "CPU" : "P2"}:{" "}
+              <kbd className="rounded bg-zinc-800 px-1 text-zinc-200">←/→</kbd> · Arena:{" "}
+              <kbd className="rounded bg-zinc-800 px-1 text-zinc-200">Tab</kbd>
             </p>
           </div>
         </div>

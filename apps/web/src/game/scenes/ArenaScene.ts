@@ -27,9 +27,11 @@ export class ArenaScene extends Phaser.Scene {
   private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeReset: (() => void) | null = null;
   private unsubscribeDebug: (() => void) | null = null;
+  private unsubscribePause: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
   private unsubscribeBindings: (() => void) | null = null;
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
+  private paused = false;
   private announcedMatchEnd = false;
   private resultsCountdownMs: number | null = null;
   private prevFighterStates: [string, string] = ["IDLE", "IDLE"];
@@ -51,6 +53,7 @@ export class ArenaScene extends Phaser.Scene {
       gameMode,
       cpuDifficulty,
     } = useAppStore.getState();
+    this.paused = false;
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
 
@@ -106,6 +109,13 @@ export class ArenaScene extends Phaser.Scene {
       this.effectsSystem?.setDebugEnabled(enabled);
     });
 
+    this.unsubscribePause = gameBridge.on("set-paused", ({ paused }) => {
+      this.paused = paused;
+      if (paused) {
+        this.audioSystem?.playUiSelect();
+      }
+    });
+
     this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
       this.audioSystem?.setSettings(settings);
     });
@@ -117,7 +127,15 @@ export class ArenaScene extends Phaser.Scene {
     this.handleUtilityKey = (event: KeyboardEvent) => {
       if (event.code === "Escape") {
         event.preventDefault();
-        this.scene.start("MenuScene");
+        const store = useAppStore.getState();
+        if (store.settingsOpen) {
+          store.setSettingsOpen(false);
+          return;
+        }
+        const nextPaused = !this.paused;
+        this.paused = nextPaused;
+        store.setPaused(nextPaused);
+        this.audioSystem?.playUiSelect();
       } else if (event.code === "F1") {
         event.preventDefault();
         const next = !useAppStore.getState().debugHitboxes;
@@ -137,6 +155,7 @@ export class ArenaScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (
+      this.paused ||
       !this.inputSystem ||
       !this.simulation ||
       !this.fighterViews ||
@@ -237,6 +256,8 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.simulation || !this.fighterViews || !this.hudSystem || !this.effectsSystem) {
       return;
     }
+    this.paused = false;
+    useAppStore.getState().setPaused(false);
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
     const resetWorld = this.simulation.reset();
@@ -281,6 +302,10 @@ export class ArenaScene extends Phaser.Scene {
     if (this.unsubscribeDebug) {
       this.unsubscribeDebug();
       this.unsubscribeDebug = null;
+    }
+    if (this.unsubscribePause) {
+      this.unsubscribePause();
+      this.unsubscribePause = null;
     }
     if (this.arenaRenderer) {
       this.arenaRenderer.destroy();

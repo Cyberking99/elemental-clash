@@ -1,42 +1,65 @@
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
+import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 
 export function ResultsOverlay() {
   const summary = useAppStore((state) => state.matchSummary);
+  const selectedCharacters = useAppStore((state) => state.selectedCharacters);
   const isSolo = summary?.mode === "solo";
 
+  const winnerCharId = summary ? selectedCharacters[summary.winnerSlot] : null;
+  const winnerPortrait = winnerCharId ? getFighterPortraitUrl(winnerCharId) : null;
+
   const headline = !summary
-    ? "Match Finished"
+    ? "MATCH COMPLETE"
     : isSolo
       ? summary.winnerSlot === "p1"
-        ? `Victory · ${summary.winnerName} Wins!`
-        : `Defeat · CPU ${summary.winnerName} Wins`
-      : `${summary.winnerSlot.toUpperCase()} · ${summary.winnerName} Wins!`;
+        ? `${summary.winnerName} WINS`
+        : `CPU ${summary.winnerName} WINS`
+      : `${summary.winnerName} WINS`;
+
+  const subTag = !summary
+    ? "Best of 3 Complete"
+    : isSolo
+      ? summary.winnerSlot === "p1"
+        ? `VICTORY · SOLO TOWER (${summary.cpuDifficulty?.toUpperCase() ?? "NORMAL"})`
+        : `DEFEAT · SOLO TOWER (${summary.cpuDifficulty?.toUpperCase() ?? "NORMAL"})`
+      : `${summary.winnerSlot.toUpperCase()} VICTORIOUS · LOCAL 2P`;
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center px-6 text-center">
-      <div className="flex w-full max-w-xl flex-col items-center gap-5 rounded-3xl border border-amber-400/50 bg-slate-950/88 px-10 py-10 shadow-[0_0_60px_rgba(0,0,0,0.85)] backdrop-blur-md">
-        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-1 text-xs font-bold uppercase tracking-[0.28em] text-amber-300">
-          {isSolo && summary?.cpuDifficulty
-            ? `Solo vs. CPU (${summary.cpuDifficulty.toUpperCase()})`
-            : "Match Complete"}
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-black/55 px-6 text-center backdrop-blur-xs">
+      <div className="relative flex w-full max-w-xl flex-col items-center gap-5 overflow-hidden rounded-xl border border-amber-500/50 bg-zinc-950/92 px-8 py-8 shadow-[0_0_70px_rgba(0,0,0,0.9)] backdrop-blur-md">
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+
+        <span className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-400">
+          {subTag}
         </span>
 
-        <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-white">
+        {winnerPortrait && (
+          <div className="h-28 w-28 overflow-hidden rounded-lg border-2 border-amber-400/70 bg-zinc-900 shadow-[0_0_28px_rgba(251,191,36,0.35)]">
+            <img
+              src={winnerPortrait}
+              alt={summary?.winnerName ?? "Winner"}
+              className="h-full w-full object-cover object-top"
+            />
+          </div>
+        )}
+
+        <h2 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-4xl sm:text-5xl font-black uppercase tracking-[0.08em] text-transparent">
           {headline}
         </h2>
 
         {summary && (
-          <div className="flex items-center gap-5 rounded-2xl border border-slate-800 bg-slate-900/90 px-6 py-3">
+          <div className="flex items-center gap-6 rounded-lg border border-zinc-800 bg-zinc-900/90 px-6 py-3">
             <div className="text-right">
-              <div className="text-xs font-bold uppercase text-orange-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-orange-400">
                 {isSolo ? "YOU" : "P1"} · {summary.p1Name}
               </div>
               <div className="text-3xl font-black text-white">{summary.score.p1}</div>
             </div>
-            <div className="text-lg font-black text-slate-500">—</div>
+            <div className="text-lg font-black text-zinc-600">—</div>
             <div className="text-left">
-              <div className="text-xs font-bold uppercase text-sky-300">
+              <div className="text-[11px] font-black uppercase tracking-wider text-sky-400">
                 {isSolo ? "CPU" : "P2"} · {summary.p2Name}
               </div>
               <div className="text-3xl font-black text-white">{summary.score.p2}</div>
@@ -48,21 +71,21 @@ export function ResultsOverlay() {
           <button
             type="button"
             onClick={() => gameBridge.emit("start-local-match", undefined)}
-            className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-7 py-3 text-sm font-black uppercase tracking-wider text-slate-950 transition hover:scale-[1.03] hover:brightness-110"
+            className="min-h-11 cursor-pointer rounded-lg border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-7 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:scale-[1.03] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             Rematch (R)
           </button>
           <button
             type="button"
             onClick={() => gameBridge.emit("open-character-select", undefined)}
-            className="cursor-pointer rounded-xl border border-sky-400/50 bg-sky-500/15 px-6 py-3 text-sm font-bold uppercase tracking-wider text-sky-200 transition hover:bg-sky-500/25"
+            className="min-h-11 cursor-pointer rounded-lg border border-amber-500/40 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
-            Change Fighters
+            Fighters & Arena
           </button>
           <button
             type="button"
             onClick={() => gameBridge.emit("return-to-menu", undefined)}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-6 py-3 text-sm font-bold uppercase tracking-wider text-slate-200 transition hover:bg-slate-700"
+            className="min-h-11 cursor-pointer rounded-lg border border-zinc-700 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-zinc-300 transition hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
             Main Menu
           </button>

@@ -33,6 +33,7 @@ export interface GameBridgeEvents {
   "reset-arena": undefined;
   "match-ended": MatchSummaryPayload;
   "toggle-debug-hitboxes": { enabled: boolean };
+  "set-paused": { paused: boolean };
   "audio-settings-changed": { muted: boolean; volume: number };
   "keybindings-updated": { bindings: TwoPlayerKeyBindings };
 }

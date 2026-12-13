@@ -46,6 +46,7 @@ const initialPersisted = loadPersistedSettings();
 
 interface AppUiState {
   activeScene: GameSceneKey;
+  paused: boolean;
   showControls: boolean;
   settingsOpen: boolean;
   debugHitboxes: boolean;
@@ -59,6 +60,7 @@ interface AppUiState {
   platformPlayer: PlatformPlayerInfo | null;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
+  setPaused: (paused: boolean) => void;
   toggleControls: () => void;
   setSettingsOpen: (open: boolean) => void;
   setDebugHitboxes: (enabled: boolean) => void;
@@ -81,7 +83,8 @@ interface AppUiState {
  */
 export const useAppStore = create<AppUiState>((set, get) => ({
   activeScene: "BootScene",
-  showControls: true,
+  paused: false,
+  showControls: false,
   settingsOpen: false,
   debugHitboxes: false,
   audioMuted: initialPersisted.audioMuted ?? false,
@@ -99,9 +102,11 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   setActiveScene: (scene) =>
     set((state) => ({
       activeScene: scene,
+      paused: false,
       settingsOpen: false,
       matchSummary: scene === "ResultsScene" || scene === "ArenaScene" ? state.matchSummary : null,
     })),
+  setPaused: (paused) => set({ paused }),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setDebugHitboxes: (enabled) => set({ debugHitboxes: enabled }),

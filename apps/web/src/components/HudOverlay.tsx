@@ -1,8 +1,10 @@
-import type { MouseEvent } from "react";
-import { formatKeyCode } from "@elemental-clash/shared";
+import { useEffect, useState, type MouseEvent } from "react";
+import { CHARACTER_LIST } from "@elemental-clash/game-core";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
+import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { CharacterSelectOverlay } from "./CharacterSelectOverlay.js";
+import { PauseModal } from "./PauseModal.js";
 import { ResultsOverlay } from "./ResultsOverlay.js";
 import { SettingsModal } from "./SettingsModal.js";
 
@@ -13,282 +15,235 @@ function blurAfterClick(handler: () => void) {
   };
 }
 
+interface MenuCommand {
+  readonly id: "solo" | "local" | "settings";
+  readonly title: string;
+  readonly subtitle: string;
+  readonly accentClass: string;
+}
+
+const MENU_COMMANDS: readonly MenuCommand[] = [
+  {
+    id: "solo",
+    title: "Solo Tower · vs CPU",
+    subtitle: "Challenge adaptive AI across Easy, Normal & Hard tiers",
+    accentClass: "border-amber-400 from-amber-500/30 via-orange-500/15",
+  },
+  {
+    id: "local",
+    title: "Local Versus · 2P",
+    subtitle: "Head-to-head shared keyboard clash · Best of 3 rounds",
+    accentClass: "border-sky-400 from-sky-500/25 via-cyan-500/10",
+  },
+  {
+    id: "settings",
+    title: "Controls & Audio",
+    subtitle: "Remap P1/P2 keys and tune soundtrack volume",
+    accentClass: "border-zinc-400 from-zinc-600/25 via-zinc-800/15",
+  },
+];
+
+function MainMenuOverlay() {
+  const platformPlayer = useAppStore((state) => state.platformPlayer);
+  const settingsOpen = useAppStore((state) => state.settingsOpen);
+  const setGameMode = useAppStore((state) => state.setGameMode);
+  const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
+
+  const [focusedIdx, setFocusedIdx] = useState(0);
+
+  const triggerCommand = (id: MenuCommand["id"]) => {
+    if (id === "solo") {
+      setGameMode("solo");
+      gameBridge.emit("open-character-select", undefined);
+    } else if (id === "local") {
+      setGameMode("local");
+      gameBridge.emit("open-character-select", undefined);
+    } else {
+      setSettingsOpen(true);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (settingsOpen) return;
+      if (event.code === "ArrowDown" || event.code === "KeyS") {
+        event.preventDefault();
+        setFocusedIdx((prev) => (prev + 1) % MENU_COMMANDS.length);
+      } else if (event.code === "ArrowUp" || event.code === "KeyW") {
+        event.preventDefault();
+        setFocusedIdx((prev) => (prev - 1 + MENU_COMMANDS.length) % MENU_COMMANDS.length);
+      } else if (event.code === "Enter" || event.code === "Space") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const cmd = MENU_COMMANDS[focusedIdx];
+        if (cmd) triggerCommand(cmd.id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, [focusedIdx, settingsOpen]);
+
+  return (
+    <div className="pointer-events-none fixed inset-0 flex flex-col justify-between bg-gradient-to-r from-black/80 via-black/40 to-black/60 px-8 py-8 sm:px-14 sm:py-10">
+      {/* Top Crest Bar */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="h-2.5 w-2.5 rotate-45 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.85)]" />
+          <span className="text-[11px] font-black uppercase tracking-[0.32em] text-amber-300/90">
+            OpenGame Jam · 2.5D Elemental Arena
+          </span>
+        </div>
+        {platformPlayer?.signedIn && platformPlayer.handle && (
+          <span className="rounded border border-emerald-400/40 bg-emerald-950/60 px-3 py-1 text-xs font-bold tracking-wider text-emerald-300">
+            @{platformPlayer.handle}
+          </span>
+        )}
+      </div>
+
+      {/* Center Asymmetric Mortal Kombat Layout */}
+      <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+        {/* Left Title & Forged Command Stack */}
+        <div className="pointer-events-auto flex flex-col gap-6 lg:col-span-6">
+          <div>
+            <h1 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-5xl font-black uppercase tracking-[0.06em] text-transparent drop-shadow-[0_6px_28px_rgba(0,0,0,0.9)] sm:text-7xl">
+              ELEMENTAL
+              <br />
+              CLASH
+            </h1>
+            <div className="mt-3 h-0.5 w-64 bg-gradient-to-r from-amber-400 via-orange-500/70 to-transparent" />
+            <p className="mt-3 max-w-md text-xs font-semibold uppercase tracking-[0.22em] text-zinc-300 sm:text-sm">
+              Four elements. Four masters. Claim the sanctuary.
+            </p>
+          </div>
+
+          <nav aria-label="Main Menu" className="mt-2 flex max-w-md flex-col gap-2.5">
+            {MENU_COMMANDS.map((cmd, idx) => {
+              const isFocused = idx === focusedIdx;
+              return (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  onMouseEnter={() => setFocusedIdx(idx)}
+                  onFocus={() => setFocusedIdx(idx)}
+                  onClick={blurAfterClick(() => triggerCommand(cmd.id))}
+                  className={`group flex min-h-14 cursor-pointer items-center justify-between border-l-4 bg-gradient-to-r to-black/40 px-5 py-3 text-left backdrop-blur-sm transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    isFocused
+                      ? `${cmd.accentClass} translate-x-1.5 shadow-[0_0_28px_rgba(245,158,11,0.18)]`
+                      : "border-zinc-700/80 from-zinc-950/75 via-zinc-900/50 hover:border-amber-400/70"
+                  }`}
+                >
+                  <div>
+                    <div
+                      className={`text-base font-black uppercase tracking-[0.16em] transition sm:text-lg ${
+                        isFocused ? "text-white" : "text-zinc-300 group-hover:text-white"
+                      }`}
+                    >
+                      {cmd.title}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">{cmd.subtitle}</div>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`text-lg font-black transition ${
+                      isFocused ? "text-amber-300 translate-x-0.5" : "text-zinc-600"
+                    }`}
+                  >
+                    ▸
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Right Elemental Masters Showcase Strip */}
+        <div className="hidden lg:col-span-6 lg:flex lg:justify-end">
+          <div className="grid grid-cols-2 gap-3.5 max-w-md">
+            {CHARACTER_LIST.map((char) => {
+              const portrait = getFighterPortraitUrl(char.id);
+              const borderGlow =
+                char.element === "fire"
+                  ? "border-orange-500/50 shadow-[0_0_24px_rgba(249,115,22,0.2)]"
+                  : char.element === "water"
+                    ? "border-sky-400/50 shadow-[0_0_24px_rgba(56,189,248,0.2)]"
+                    : char.element === "earth"
+                      ? "border-lime-400/50 shadow-[0_0_24px_rgba(132,204,22,0.2)]"
+                      : "border-violet-300/50 shadow-[0_0_24px_rgba(196,181,253,0.2)]";
+              return (
+                <div
+                  key={char.id}
+                  className={`relative overflow-hidden rounded-lg border bg-zinc-950/80 backdrop-blur-sm ${borderGlow}`}
+                >
+                  {portrait && (
+                    <img
+                      src={portrait}
+                      alt={char.name}
+                      className="h-44 w-44 object-cover object-top"
+                    />
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-3 py-2">
+                    <div className="text-sm font-black uppercase tracking-wider text-white">
+                      {char.name}
+                    </div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300/90">
+                      {char.element} · {char.title}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Minimal Arcade Prompt */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-3 text-[11px] uppercase tracking-[0.22em] text-zinc-400">
+        <span>
+          Navigate:{" "}
+          <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-zinc-200">
+            ↑/↓
+          </kbd>{" "}
+          · Confirm:{" "}
+          <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-zinc-200">
+            Enter
+          </kbd>
+        </span>
+        <span>Best of 3 Rounds · Press ESC in match for Pause & Controls</span>
+      </div>
+    </div>
+  );
+}
+
 export function HudOverlay() {
   const activeScene = useAppStore((state) => state.activeScene);
-  const showControls = useAppStore((state) => state.showControls);
-  const debugHitboxes = useAppStore((state) => state.debugHitboxes);
-  const audioMuted = useAppStore((state) => state.audioMuted);
-  const audioVolume = useAppStore((state) => state.audioVolume);
-  const keyBindings = useAppStore((state) => state.keyBindings);
-  const platformPlayer = useAppStore((state) => state.platformPlayer);
-  const gameMode = useAppStore((state) => state.gameMode);
-  const cpuDifficulty = useAppStore((state) => state.cpuDifficulty);
-  const setGameMode = useAppStore((state) => state.setGameMode);
-  const toggleControls = useAppStore((state) => state.toggleControls);
-  const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
-  const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
-  const toggleMute = useAppStore((state) => state.toggleMute);
-
-  const p1 = keyBindings.p1;
-  const p2 = keyBindings.p2;
+  const paused = useAppStore((state) => state.paused);
+  const setPaused = useAppStore((state) => state.setPaused);
 
   return (
     <>
-      {activeScene === "MenuScene" && (
-        <div className="pointer-events-none fixed inset-0 flex flex-col items-center justify-between px-6 py-10">
-          <div className="flex flex-col items-center text-center gap-3 mt-4">
-            <div className="flex items-center gap-2">
-              <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-amber-300">
-                OpenGame Jam · Local 1v1 Arena
-              </span>
-              {platformPlayer?.signedIn && platformPlayer.handle && (
-                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                  @{platformPlayer.handle}
-                </span>
-              )}
-            </div>
-            <h1 className="text-5xl sm:text-7xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
-              ELEMENTAL CLASH
-            </h1>
-            <p className="max-w-lg text-sm sm:text-base text-slate-300">
-              Four elements. Four warriors. One arena. Only one victor.
-            </p>
-          </div>
-
-          <div className="pointer-events-auto flex flex-col items-center gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={blurAfterClick(() => {
-                  setGameMode("solo");
-                  gameBridge.emit("open-character-select", undefined);
-                })}
-                className="cursor-pointer rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-sky-500 px-8 py-4 text-base sm:text-lg font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_0_32px_rgba(249,115,22,0.4)] transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98]"
-              >
-                Solo vs. CPU
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => {
-                  setGameMode("local");
-                  gameBridge.emit("open-character-select", undefined);
-                })}
-                className="cursor-pointer rounded-xl border border-sky-400/50 bg-slate-900/85 px-7 py-4 text-base sm:text-lg font-extrabold uppercase tracking-wider text-sky-200 shadow-[0_0_24px_rgba(56,189,248,0.2)] transition hover:scale-[1.03] hover:bg-slate-800 active:scale-[0.98]"
-              >
-                Local Versus · 2P
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={blurAfterClick(() => setSettingsOpen(true))}
-              className="cursor-pointer rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-2 text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:bg-slate-800"
-            >
-              Settings & Keybindings
-            </button>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
-              Press{" "}
-              <kbd className="rounded border border-slate-600 bg-slate-800/80 px-1.5 py-0.5 text-slate-200">
-                Enter
-              </kbd>{" "}
-              to begin · Best of 3 Rounds
-            </p>
-          </div>
-
-          <div className="grid w-full max-w-3xl grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-slate-700/70 bg-slate-900/80 p-4 backdrop-blur-md">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-                Player 1 Controls
-              </div>
-              <div className="text-xs text-slate-300 leading-relaxed">
-                Move:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.left)}/{formatKeyCode(p1.right)}
-                </kbd>{" "}
-                · Jump:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.jump)}
-                </kbd>{" "}
-                · Crouch:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.crouch)}
-                </kbd>
-                <br />
-                Light:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.lightAttack)}
-                </kbd>{" "}
-                · Heavy:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.heavyAttack)}
-                </kbd>{" "}
-                · Special:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.special)}
-                </kbd>{" "}
-                · Block:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.block)}
-                </kbd>{" "}
-                · Ult:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p1.ultimate)}
-                </kbd>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
-                Player 2 Controls
-              </div>
-              <div className="text-xs text-slate-300 leading-relaxed">
-                Move:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.left)}/{formatKeyCode(p2.right)}
-                </kbd>{" "}
-                · Jump:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.jump)}
-                </kbd>{" "}
-                · Crouch:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.crouch)}
-                </kbd>
-                <br />
-                Light:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.lightAttack)}
-                </kbd>{" "}
-                · Heavy:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.heavyAttack)}
-                </kbd>{" "}
-                · Special:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.special)}
-                </kbd>{" "}
-                · Block:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.block)}
-                </kbd>{" "}
-                · Ult:{" "}
-                <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                  {formatKeyCode(p2.ultimate)}
-                </kbd>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {activeScene === "MenuScene" && <MainMenuOverlay />}
       {activeScene === "CharacterSelectScene" && <CharacterSelectOverlay />}
       {activeScene === "ResultsScene" && <ResultsOverlay />}
 
-      {activeScene === "ArenaScene" && (
-        <div className="pointer-events-none fixed inset-0 flex flex-col justify-between p-3">
-          <div className="flex justify-center">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/80 px-3 py-1 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={blurAfterClick(() => gameBridge.emit("reset-arena", undefined))}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                Restart
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => gameBridge.emit("open-character-select", undefined))}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                Fighters
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => setSettingsOpen(true))}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                Settings
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => {
-                  const next = !debugHitboxes;
-                  setDebugHitboxes(next);
-                  gameBridge.emit("toggle-debug-hitboxes", { enabled: next });
-                })}
-                className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                  debugHitboxes
-                    ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-200"
-                    : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
-                }`}
-              >
-                Hitboxes {debugHitboxes ? "ON" : "OFF"}
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => {
-                  const nextMuted = !audioMuted;
-                  toggleMute();
-                  gameBridge.emit("audio-settings-changed", {
-                    muted: nextMuted,
-                    volume: audioVolume,
-                  });
-                })}
-                className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
-                  audioMuted
-                    ? "border-rose-400/60 bg-rose-500/20 text-rose-200"
-                    : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
-                }`}
-              >
-                {audioMuted ? "Muted" : "SFX"}
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(toggleControls)}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                {showControls ? "Hide Bar" : "Controls"}
-              </button>
-              <button
-                type="button"
-                onClick={blurAfterClick(() => gameBridge.emit("return-to-menu", undefined))}
-                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                Menu
-              </button>
-            </div>
-          </div>
-
-          {showControls && (
-            <div className="mx-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-xl border border-slate-700/60 bg-slate-950/80 px-4 py-1.5 text-[11px] text-slate-300 backdrop-blur-sm">
-              <span>
-                <strong className="text-orange-300">P1:</strong> {formatKeyCode(p1.left)}/
-                {formatKeyCode(p1.right)}/{formatKeyCode(p1.jump)}/{formatKeyCode(p1.crouch)} ·{" "}
-                {formatKeyCode(p1.lightAttack)} Light · {formatKeyCode(p1.heavyAttack)} Heavy ·{" "}
-                {formatKeyCode(p1.special)} Spec · {formatKeyCode(p1.block)} Block ·{" "}
-                {formatKeyCode(p1.ultimate)} Ult
-              </span>
-              <span className="text-slate-600">|</span>
-              {gameMode === "solo" ? (
-                <span>
-                  <strong className="text-sky-300">CPU Opponent:</strong>{" "}
-                  {cpuDifficulty.toUpperCase()}
-                </span>
-              ) : (
-                <span>
-                  <strong className="text-sky-300">P2:</strong> {formatKeyCode(p2.left)}/
-                  {formatKeyCode(p2.right)}/{formatKeyCode(p2.jump)}/{formatKeyCode(p2.crouch)} ·{" "}
-                  {formatKeyCode(p2.lightAttack)} Light · {formatKeyCode(p2.heavyAttack)} Heavy ·{" "}
-                  {formatKeyCode(p2.special)} Spec · {formatKeyCode(p2.block)} Block ·{" "}
-                  {formatKeyCode(p2.ultimate)} Ult
-                </span>
-              )}
-            </div>
-          )}
+      {/* Clean uncluttered combat viewport: single subtle Pause trigger in top-right */}
+      {activeScene === "ArenaScene" && !paused && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-end p-3">
+          <button
+            type="button"
+            aria-label="Pause Match"
+            onClick={blurAfterClick(() => {
+              setPaused(true);
+              gameBridge.emit("set-paused", { paused: true });
+            })}
+            className="pointer-events-auto flex min-h-10 min-w-10 cursor-pointer items-center gap-2 rounded-lg border border-amber-500/30 bg-zinc-950/65 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.18em] text-zinc-300 opacity-60 backdrop-blur-sm transition hover:border-amber-400 hover:text-amber-200 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          >
+            <span aria-hidden="true">❚❚</span>
+            <span className="hidden sm:inline">ESC</span>
+          </button>
         </div>
       )}
 
+      <PauseModal />
       <SettingsModal />
     </>
   );

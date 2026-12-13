@@ -27,6 +27,7 @@ export class ArenaScene extends Phaser.Scene {
   private unsubscribeReset: (() => void) | null = null;
   private unsubscribeDebug: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
+  private unsubscribeBindings: (() => void) | null = null;
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private announcedMatchEnd = false;
   private resultsCountdownMs: number | null = null;
@@ -86,6 +87,10 @@ export class ArenaScene extends Phaser.Scene {
 
     this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
       this.audioSystem?.setSettings(settings);
+    });
+
+    this.unsubscribeBindings = gameBridge.on("keybindings-updated", ({ bindings }) => {
+      this.inputSystem?.setBindings(bindings);
     });
 
     this.handleUtilityKey = (event: KeyboardEvent) => {
@@ -216,6 +221,10 @@ export class ArenaScene extends Phaser.Scene {
     if (this.unsubscribeAudio) {
       this.unsubscribeAudio();
       this.unsubscribeAudio = null;
+    }
+    if (this.unsubscribeBindings) {
+      this.unsubscribeBindings();
+      this.unsubscribeBindings = null;
     }
     if (this.handleUtilityKey) {
       window.removeEventListener("keydown", this.handleUtilityKey);

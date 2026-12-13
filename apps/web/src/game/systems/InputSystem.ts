@@ -8,8 +8,8 @@ import type { ArenaInputs, PlayerInput } from "@elemental-clash/game-core";
 
 export class InputSystem {
   private readonly pressedCodes = new Set<string>();
-  private readonly bindings: TwoPlayerKeyBindings;
-  private readonly boundCodes: Set<string>;
+  private bindings: TwoPlayerKeyBindings;
+  private boundCodes: Set<string>;
 
   private readonly handleKeyDown: (event: KeyboardEvent) => void;
   private readonly handleKeyUp: (event: KeyboardEvent) => void;
@@ -40,6 +40,12 @@ export class InputSystem {
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
     window.addEventListener("blur", this.handleBlur);
+  }
+
+  setBindings(bindings: TwoPlayerKeyBindings): void {
+    this.bindings = bindings;
+    this.boundCodes = collectBoundKeyCodes(bindings);
+    this.pressedCodes.clear();
   }
 
   sampleInputs(): ArenaInputs {

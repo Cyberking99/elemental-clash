@@ -1,16 +1,49 @@
 import { create } from "zustand";
 import {
   DEFAULT_KEY_BINDINGS,
+  rebindKeyAction,
   type GameSceneKey,
+  type InputActionName,
   type MatchSummaryPayload,
   type PlayerSlot,
   type TwoPlayerKeyBindings,
 } from "@elemental-clash/shared";
 import type { CharacterId } from "@elemental-clash/game-core";
 
+const STORAGE_KEY = "elemental-clash-settings-v1";
+
+interface PersistedSettings {
+  audioMuted?: boolean;
+  audioVolume?: number;
+  keyBindings?: TwoPlayerKeyBindings;
+}
+
+function loadPersistedSettings(): PersistedSettings {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PersistedSettings;
+  } catch {
+    return {};
+  }
+}
+
+function savePersistedSettings(data: PersistedSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage errors in sandboxed/private browsing contexts
+  }
+}
+
+const initialPersisted = loadPersistedSettings();
+
 interface AppUiState {
   activeScene: GameSceneKey;
   showControls: boolean;
+  settingsOpen: boolean;
   debugHitboxes: boolean;
   audioMuted: boolean;
   audioVolume: number;
@@ -19,9 +52,12 @@ interface AppUiState {
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   toggleControls: () => void;
+  setSettingsOpen: (open: boolean) => void;
   setDebugHitboxes: (enabled: boolean) => void;
   toggleMute: () => void;
   setAudioVolume: (volume: number) => void;
+  rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
+  resetKeyBindings: () => TwoPlayerKeyBindings;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
 }
@@ -30,28 +66,71 @@ interface AppUiState {
  * Low-frequency application UI state only.
  * Per-frame combat, health, energy, timer, and physics state stay strictly inside Phaser / game-core.
  */
-export const useAppStore = create<AppUiState>((set) => ({
+export const useAppStore = create<AppUiState>((set, get) => ({
   activeScene: "BootScene",
   showControls: true,
+  settingsOpen: false,
   debugHitboxes: false,
-  audioMuted: false,
-  audioVolume: 0.7,
+  audioMuted: initialPersisted.audioMuted ?? false,
+  audioVolume: initialPersisted.audioVolume ?? 0.7,
   selectedCharacters: {
     p1: "kael",
     p2: "mira",
   },
   matchSummary: null,
-  keyBindings: DEFAULT_KEY_BINDINGS,
+  keyBindings: initialPersisted.keyBindings ?? DEFAULT_KEY_BINDINGS,
   setActiveScene: (scene) =>
     set((state) => ({
       activeScene: scene,
+      settingsOpen: false,
       matchSummary: scene === "ResultsScene" || scene === "ArenaScene" ? state.matchSummary : null,
     })),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
   setDebugHitboxes: (enabled) => set({ debugHitboxes: enabled }),
-  toggleMute: () => set((state) => ({ audioMuted: !state.audioMuted })),
+  toggleMute: () =>
+    set((state) => {
+      const audioMuted = !state.audioMuted;
+      savePersistedSettings({
+        audioMuted,
+        audioVolume: state.audioVolume,
+        keyBindings: state.keyBindings,
+      });
+      return { audioMuted };
+    }),
   setAudioVolume: (volume) =>
-    set({ audioVolume: Math.max(0, Math.min(1, volume)) }),
+    set((state) => {
+      const clamped = Math.max(0, Math.min(1, volume));
+      savePersistedSettings({
+        audioMuted: state.audioMuted,
+        audioVolume: clamped,
+        keyBindings: state.keyBindings,
+      });
+      return { audioVolume: clamped };
+    }),
+  rebindKey: (slot, action, code) => {
+    const next = rebindKeyAction(get().keyBindings, slot, action, code);
+    set({ keyBindings: next });
+    savePersistedSettings({
+      audioMuted: get().audioMuted,
+      audioVolume: get().audioVolume,
+      keyBindings: next,
+    });
+    return next;
+  },
+  resetKeyBindings: () => {
+    const defaults: TwoPlayerKeyBindings = {
+      p1: { ...DEFAULT_KEY_BINDINGS.p1 },
+      p2: { ...DEFAULT_KEY_BINDINGS.p2 },
+    };
+    set({ keyBindings: defaults });
+    savePersistedSettings({
+      audioMuted: get().audioMuted,
+      audioVolume: get().audioVolume,
+      keyBindings: defaults,
+    });
+    return defaults;
+  },
   selectCharacter: (slot, characterId) =>
     set((state) => ({
       selectedCharacters: {

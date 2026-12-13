@@ -1,4 +1,5 @@
 import type { ElementType, PlayerSlot } from "../constants/arena.js";
+import type { TwoPlayerKeyBindings } from "../constants/controls.js";
 
 export type GameSceneKey =
   | "BootScene"
@@ -26,6 +27,7 @@ export interface GameBridgeEvents {
   "match-ended": MatchSummaryPayload;
   "toggle-debug-hitboxes": { enabled: boolean };
   "audio-settings-changed": { muted: boolean; volume: number };
+  "keybindings-updated": { bindings: TwoPlayerKeyBindings };
 }
 
 export type GameBridgeEventName = keyof GameBridgeEvents;

@@ -1,4 +1,5 @@
 import type { ElementType, PlayerSlot } from "@elemental-clash/shared";
+import type { CharacterId } from "../characters/roster.js";
 import type { ActiveAttackState, BufferedAttack } from "./combat.js";
 import type { PlayerInput } from "./input.js";
 
@@ -28,6 +29,7 @@ export interface FighterTransform {
 
 export interface FighterCoreState {
   readonly id: string;
+  readonly characterId: CharacterId;
   readonly slot: PlayerSlot;
   readonly name: string;
   readonly element: ElementType;

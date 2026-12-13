@@ -1,5 +1,6 @@
 import type { ElementType } from "@elemental-clash/shared";
 import { ELEMENT_SPECIAL_DEFINITIONS } from "../abilities/elementalSpecials.js";
+import { getCharacterDefinition, type CharacterId } from "../characters/roster.js";
 import type { AttackDefinition, AttackType } from "../types/combat.js";
 
 export const LIGHT_ATTACK_DEF: AttackDefinition = {
@@ -103,8 +104,15 @@ export function isAttackInActiveWindow(def: AttackDefinition, frame: number): bo
  * Diminishing returns combo scaling to prevent infinite or 100-0 spam.
  * Hit 1: 100%, Hit 2: 85%, Hit 3: 70%, Hit 4: 55%, Hit 5+: 40% floor.
  */
-export function computeComboScaledDamage(baseDamage: number, comboHitNumber: number): number {
+export function computeComboScaledDamage(
+  baseDamage: number,
+  comboHitNumber: number,
+  characterId?: CharacterId,
+): number {
+  const charMultiplier = characterId
+    ? getCharacterDefinition(characterId).stats.damageMultiplier
+    : 1;
   const step = Math.max(0, comboHitNumber - 1);
-  const multiplier = Math.max(0.4, 1 - step * 0.15);
-  return Math.max(1, Math.round(baseDamage * multiplier));
+  const comboMultiplier = Math.max(0.4, 1 - step * 0.15);
+  return Math.max(1, Math.round(baseDamage * charMultiplier * comboMultiplier));
 }

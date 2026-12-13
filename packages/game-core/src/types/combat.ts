@@ -43,6 +43,7 @@ export interface AttackDefinition {
   readonly hitstopFrames: number;
   readonly hitbox: HitboxSpec;
   readonly cancelInto: readonly AttackType[];
+  readonly forwardLungeSpeed?: number; // optional forward impulse applied during active frames (e.g. Air Gale Dash)
   readonly projectile?: ProjectileSpec;
 }
 

@@ -98,9 +98,11 @@ describe("game-core combat system", () => {
 
     // Duplicate-hit prevention: multi-frame active window connects strictly ONCE
     expect(hitEvents).toBe(1);
-    expect(world.fighters[1].health).toBe(100 - LIGHT_ATTACK_DEF.damage);
+    const expectedDamage = computeComboScaledDamage(LIGHT_ATTACK_DEF.damage, 1, "kael");
+    expect(world.fighters[1].health).toBe(100 - expectedDamage);
     expect(world.fighters[0].energy).toBe(LIGHT_ATTACK_DEF.energyGainOnHit);
-    expect(world.fighters[1].energy).toBe(DEFENDER_HIT_ENERGY_GAIN);
+    // Mira has a 1.15x energy gain multiplier
+    expect(world.fighters[1].energy).toBe(Math.round(DEFENDER_HIT_ENERGY_GAIN * 1.15));
     // P2 was pushed right by knockback
     expect(world.fighters[1].transform.x).toBeGreaterThan(start.fighters[1].transform.x);
   });
@@ -125,7 +127,7 @@ describe("game-core combat system", () => {
 
     expect(blockedEventSeen).toBe(true);
     expect(world.fighters[1].health).toBe(100 - HEAVY_ATTACK_DEF.chipDamage);
-    expect(world.fighters[1].energy).toBe(DEFENDER_BLOCK_ENERGY_GAIN);
+    expect(world.fighters[1].energy).toBe(Math.round(DEFENDER_BLOCK_ENERGY_GAIN * 1.15));
     expect(world.fighters[1].state).toBe("BLOCKING");
   });
 
@@ -213,8 +215,8 @@ describe("game-core combat system", () => {
     }
 
     expect(secondComboCount).toBe(2);
-    expect(secondHitDamage).toBe(computeComboScaledDamage(HEAVY_ATTACK_DEF.damage, 2));
-    expect(secondHitDamage).toBeLessThan(HEAVY_ATTACK_DEF.damage);
+    expect(secondHitDamage).toBe(computeComboScaledDamage(HEAVY_ATTACK_DEF.damage, 2, "kael"));
+    expect(secondHitDamage).toBeLessThan(computeComboScaledDamage(HEAVY_ATTACK_DEF.damage, 1, "kael"));
   });
 
   it("rejects attack initiation while in HITSTUN or when energy is insufficient for special", () => {

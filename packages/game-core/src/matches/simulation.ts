@@ -2,7 +2,6 @@ import {
   DEFAULT_ARENA_CONFIG,
   DEFAULT_FIGHTER_PHYSICS,
   type ArenaBoundsConfig,
-  type ElementType,
   type FighterPhysicsConfig,
   type PlayerSlot,
 } from "@elemental-clash/shared";
@@ -10,6 +9,11 @@ import {
   spawnProjectilesForFighters,
   stepProjectiles,
 } from "../abilities/projectiles.js";
+import {
+  getCharacterDefinition,
+  getFighterPhysicsForCharacter,
+  type CharacterId,
+} from "../characters/roster.js";
 import {
   advanceFighterCombatTimers,
   captureBufferedAttack,
@@ -27,22 +31,23 @@ import { EMPTY_PLAYER_INPUT, type ArenaInputs } from "../types/input.js";
 import type { ArenaWorldState } from "../types/world.js";
 
 export interface CreateFighterOptions {
-  readonly id: string;
+  readonly characterId: CharacterId;
   readonly slot: PlayerSlot;
-  readonly name: string;
-  readonly element: ElementType;
   readonly spawnX: number;
   readonly facing: FacingDirection;
-  readonly physics?: FighterPhysicsConfig;
+  readonly basePhysics?: FighterPhysicsConfig;
+  readonly initialEnergy?: number;
 }
 
 export function createFighterState(options: CreateFighterOptions): FighterCoreState {
-  const physics = options.physics ?? DEFAULT_FIGHTER_PHYSICS;
+  const character = getCharacterDefinition(options.characterId);
+  const physics = getFighterPhysicsForCharacter(options.characterId, options.basePhysics);
   return {
-    id: options.id,
+    id: `${options.slot}-${character.id}`,
+    characterId: character.id,
     slot: options.slot,
-    name: options.name,
-    element: options.element,
+    name: character.name,
+    element: character.element,
     transform: {
       x: options.spawnX,
       laneY: 0,
@@ -56,9 +61,9 @@ export function createFighterState(options: CreateFighterOptions): FighterCoreSt
     grounded: true,
     width: physics.standingWidth,
     height: physics.standingHeight,
-    health: 100,
-    maxHealth: 100,
-    energy: 0,
+    health: character.stats.maxHealth,
+    maxHealth: character.stats.maxHealth,
+    energy: options.initialEnergy ?? 0,
     maxEnergy: 100,
     isBlocking: false,
     activeAttack: null,
@@ -75,6 +80,8 @@ export function createFighterState(options: CreateFighterOptions): FighterCoreSt
 export interface CreateArenaWorldOptions {
   readonly arena?: ArenaBoundsConfig;
   readonly physics?: FighterPhysicsConfig;
+  readonly p1CharacterId?: CharacterId;
+  readonly p2CharacterId?: CharacterId;
 }
 
 export function createInitialArenaWorld(
@@ -82,25 +89,23 @@ export function createInitialArenaWorld(
 ): ArenaWorldState {
   const arena = options.arena ?? DEFAULT_ARENA_CONFIG;
   const physics = options.physics ?? DEFAULT_FIGHTER_PHYSICS;
+  const p1CharacterId = options.p1CharacterId ?? "kael";
+  const p2CharacterId = options.p2CharacterId ?? "mira";
 
   const p1 = createFighterState({
-    id: "p1-kael",
+    characterId: p1CharacterId,
     slot: "p1",
-    name: "Kael",
-    element: "fire",
     spawnX: arena.p1SpawnX,
     facing: "right",
-    physics,
+    basePhysics: physics,
   });
 
   const p2 = createFighterState({
-    id: "p2-mira",
+    characterId: p2CharacterId,
     slot: "p2",
-    name: "Mira",
-    element: "water",
     spawnX: arena.p2SpawnX,
     facing: "left",
-    physics,
+    basePhysics: physics,
   });
 
   return {
@@ -178,13 +183,16 @@ export function stepArenaWorld(
   );
   nextAttackInstanceId = p2Timer.nextAttackInstanceId;
 
+  const p1Physics = getFighterPhysicsForCharacter(p1Timer.fighter.characterId, world.physics);
+  const p2Physics = getFighterPhysicsForCharacter(p2Timer.fighter.characterId, world.physics);
+
   const movedP1 = p1Timer.handledByCombat
-    ? stepNonLocomotionPhysics(p1Timer.fighter, world.physics, dt)
-    : stepFighterMovement(p1Timer.fighter, inputs.p1, world.physics, dt);
+    ? stepNonLocomotionPhysics(p1Timer.fighter, p1Physics, dt)
+    : stepFighterMovement(p1Timer.fighter, inputs.p1, p1Physics, dt);
 
   const movedP2 = p2Timer.handledByCombat
-    ? stepNonLocomotionPhysics(p2Timer.fighter, world.physics, dt)
-    : stepFighterMovement(p2Timer.fighter, inputs.p2, world.physics, dt);
+    ? stepNonLocomotionPhysics(p2Timer.fighter, p2Physics, dt)
+    : stepFighterMovement(p2Timer.fighter, inputs.p2, p2Physics, dt);
 
   const [collidedP1, collidedP2] = resolveFighterPushboxes(movedP1, movedP2, world.arena);
 

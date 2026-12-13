@@ -1,4 +1,5 @@
 import type { ArenaBoundsConfig, FighterPhysicsConfig } from "@elemental-clash/shared";
+import { getCharacterDefinition } from "../characters/roster.js";
 import type {
   ActiveAttackState,
   AttackDefinition,
@@ -12,6 +13,7 @@ import {
   computeComboScaledDamage,
   getAttackDefinition,
   getAttackTotalFrames,
+  isAttackInActiveWindow,
 } from "./attacks.js";
 import { boxesOverlap, getActiveAttackHitbox, getFighterHurtbox, getOverlapCenter } from "./hitboxes.js";
 
@@ -147,7 +149,15 @@ export function stepNonLocomotionPhysics(
   let activeAttack = fighter.activeAttack;
   let state = fighter.state;
 
-  if (grounded && velocityX !== 0) {
+  // Apply forward dash impulse during active frames for lunging specials (e.g. Aeris Gale Dash)
+  if (
+    activeAttack &&
+    activeAttack.definition.forwardLungeSpeed &&
+    isAttackInActiveWindow(activeAttack.definition, activeAttack.frame)
+  ) {
+    const dir = fighter.facing === "right" ? 1 : -1;
+    velocityX = dir * activeAttack.definition.forwardLungeSpeed;
+  } else if (grounded && velocityX !== 0) {
     const decel = KNOCKBACK_GROUND_DECEL * dt;
     if (Math.abs(velocityX) <= decel) {
       velocityX = 0;
@@ -384,6 +394,10 @@ export function applyHitToDefender(
   const blocked = isDefenderBlockingFromSource(defender, impact.sourceX);
   const pushDir = defender.transform.x >= impact.sourceX ? 1 : -1;
 
+  const attackerStats = getCharacterDefinition(attacker.characterId).stats;
+  const defenderStats = getCharacterDefinition(defender.characterId).stats;
+  const effectiveKnockback = impact.knockback * attackerStats.knockbackMultiplier;
+
   if (blocked) {
     const appliedDamage = Math.min(defender.health, impact.chipDamage);
     const nextHealth = Math.max(0, defender.health - appliedDamage);
@@ -391,13 +405,21 @@ export function applyHitToDefender(
 
     const nextAttacker: FighterCoreState = {
       ...attacker,
-      energy: clamp(attacker.energy + ATTACKER_BLOCK_ENERGY_GAIN, 0, attacker.maxEnergy),
+      energy: clamp(
+        attacker.energy + Math.round(ATTACKER_BLOCK_ENERGY_GAIN * attackerStats.energyGainMultiplier),
+        0,
+        attacker.maxEnergy,
+      ),
     };
 
     const nextDefender: FighterCoreState = {
       ...defender,
       health: nextHealth,
-      energy: clamp(defender.energy + DEFENDER_BLOCK_ENERGY_GAIN, 0, defender.maxEnergy),
+      energy: clamp(
+        defender.energy + Math.round(DEFENDER_BLOCK_ENERGY_GAIN * defenderStats.energyGainMultiplier),
+        0,
+        defender.maxEnergy,
+      ),
       blockstunFrames: defeated ? 0 : Math.max(defender.blockstunFrames, impact.blockstunFrames),
       hitstunFrames: 0,
       state: defeated ? "DEFEATED" : "BLOCKING",
@@ -406,7 +428,7 @@ export function applyHitToDefender(
       lastHitByAttackId: impact.attackInstanceId,
       transform: {
         ...defender.transform,
-        velocityX: pushDir * impact.knockback * 0.45,
+        velocityX: pushDir * effectiveKnockback * 0.45,
       },
     };
 
@@ -442,23 +464,35 @@ export function applyHitToDefender(
   }
 
   const nextComboCount = defender.comboCountReceived + 1;
-  const scaledDamage = computeComboScaledDamage(impact.damage, nextComboCount);
+  const scaledDamage = computeComboScaledDamage(
+    impact.damage,
+    nextComboCount,
+    attacker.characterId,
+  );
   const nextHealth = Math.max(0, defender.health - scaledDamage);
   const defeated = nextHealth === 0;
 
   // Escalate pushback on longer combos (hit 4+) so infinite corner-less loops naturally break
   const antiInfinitePushMultiplier = nextComboCount >= 4 ? 1.55 : 1;
-  const isHeavyKnockback = impact.knockback >= 420 || nextComboCount >= 4;
+  const isHeavyKnockback = effectiveKnockback >= 420 || nextComboCount >= 4;
 
   const nextAttacker: FighterCoreState = {
     ...attacker,
-    energy: clamp(attacker.energy + impact.energyGainOnHit, 0, attacker.maxEnergy),
+    energy: clamp(
+      attacker.energy + Math.round(impact.energyGainOnHit * attackerStats.energyGainMultiplier),
+      0,
+      attacker.maxEnergy,
+    ),
   };
 
   const nextDefender: FighterCoreState = {
     ...defender,
     health: nextHealth,
-    energy: clamp(defender.energy + DEFENDER_HIT_ENERGY_GAIN, 0, defender.maxEnergy),
+    energy: clamp(
+      defender.energy + Math.round(DEFENDER_HIT_ENERGY_GAIN * defenderStats.energyGainMultiplier),
+      0,
+      defender.maxEnergy,
+    ),
     hitstunFrames: defeated ? 0 : impact.hitstunFrames,
     blockstunFrames: 0,
     isBlocking: false,
@@ -469,7 +503,7 @@ export function applyHitToDefender(
     state: defeated ? "DEFEATED" : isHeavyKnockback ? "KNOCKBACK" : "HITSTUN",
     transform: {
       ...defender.transform,
-      velocityX: pushDir * impact.knockback * antiInfinitePushMultiplier,
+      velocityX: pushDir * effectiveKnockback * antiInfinitePushMultiplier,
     },
   };
 

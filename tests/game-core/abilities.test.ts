@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FIXED_DT } from "@elemental-clash/shared";
 import {
+  computeComboScaledDamage,
   createInitialArenaWorld,
   createPlayerInput,
   EMPTY_PLAYER_INPUT,
@@ -50,7 +51,8 @@ describe("Fire and Water elemental special abilities", () => {
 
     expect(spawned).toBe(true);
     expect(hitCount).toBe(1);
-    expect(world.fighters[1].health).toBe(100 - FIRE_FLAME_SURGE_DEF.damage);
+    const expectedFireDmg = computeComboScaledDamage(FIRE_FLAME_SURGE_DEF.damage, 1, "kael");
+    expect(world.fighters[1].health).toBe(100 - expectedFireDmg);
     expect(world.projectiles.length).toBe(0);
   });
 

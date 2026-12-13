@@ -2,6 +2,7 @@ export * from "./types/combat.js";
 export * from "./types/fighter.js";
 export * from "./types/input.js";
 export * from "./types/world.js";
+export * from "./ai/cpuController.js";
 export * from "./characters/roster.js";
 export * from "./abilities/elementalSpecials.js";
 export * from "./abilities/elementalUltimates.js";

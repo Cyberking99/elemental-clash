@@ -7,6 +7,8 @@ export const MAX_FRAME_DELTA_SECONDS = 0.1;
 
 export type PlayerSlot = "p1" | "p2";
 export type ElementType = "fire" | "water" | "earth" | "air";
+export type GameMode = "solo" | "local";
+export type CpuDifficulty = "easy" | "normal" | "hard";
 
 export interface ArenaBoundsConfig {
   readonly width: number;

@@ -24,6 +24,7 @@ export interface ProjectileSpec {
   readonly spawnOffsetX: number;
   readonly spawnOffsetY: number;
   readonly element: ElementType;
+  readonly isUltimate?: boolean;
 }
 
 export interface AttackDefinition {
@@ -79,6 +80,7 @@ export interface ProjectileEntity {
   readonly blockstunFrames: number;
   readonly hitstopFrames: number;
   readonly energyGainOnHit: number;
+  readonly isUltimate: boolean;
 }
 
 export type CombatEvent =
@@ -105,4 +107,10 @@ export type CombatEvent =
       readonly element: ElementType;
       readonly x: number;
       readonly y: number;
+    }
+  | {
+      readonly kind: "ultimate-activated";
+      readonly slot: PlayerSlot;
+      readonly element: ElementType;
+      readonly attackName: string;
     };

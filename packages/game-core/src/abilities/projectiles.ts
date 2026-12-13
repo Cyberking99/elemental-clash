@@ -57,6 +57,7 @@ export function spawnProjectilesForFighters(
         blockstunFrames: active.definition.blockstunFrames,
         hitstopFrames: active.definition.hitstopFrames,
         energyGainOnHit: active.definition.energyGainOnHit,
+        isUltimate: Boolean(spec.isUltimate),
       });
 
       events.push({
@@ -138,9 +139,17 @@ export function stepProjectiles(
       const b = moved[j]!;
       if (cancelledIds.has(b.id) || a.ownerSlot === b.ownerSlot) continue;
       if (boxesOverlap(getProjectileHitbox(a), getProjectileHitbox(b))) {
-        cancelledIds.add(a.id);
-        cancelledIds.add(b.id);
-        break;
+        // Ultimate projectiles crush normal projectiles while continuing forward
+        if (a.isUltimate && !b.isUltimate) {
+          cancelledIds.add(b.id);
+        } else if (b.isUltimate && !a.isUltimate) {
+          cancelledIds.add(a.id);
+          break;
+        } else {
+          cancelledIds.add(a.id);
+          cancelledIds.add(b.id);
+          break;
+        }
       }
     }
   }
@@ -170,7 +179,7 @@ export function stepProjectiles(
     if (boxesOverlap(projBox, defenderBox)) {
       const result = applyHitToDefender(fighters[attackerIndex], defender, {
         attackInstanceId: proj.id,
-        attackType: "special",
+        attackType: proj.isUltimate ? "ultimate" : "special",
         element: proj.element,
         damage: proj.damage,
         chipDamage: proj.chipDamage,

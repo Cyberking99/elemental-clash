@@ -1,5 +1,6 @@
 import type { ElementType } from "@elemental-clash/shared";
 import { ELEMENT_SPECIAL_DEFINITIONS } from "../abilities/elementalSpecials.js";
+import { ELEMENT_ULTIMATE_DEFINITIONS } from "../abilities/elementalUltimates.js";
 import { getCharacterDefinition, type CharacterId } from "../characters/roster.js";
 import type { AttackDefinition, AttackType } from "../types/combat.js";
 
@@ -48,7 +49,7 @@ export const HEAVY_ATTACK_DEF: AttackDefinition = {
     width: 112,
     height: 76,
   },
-  cancelInto: ["special"],
+  cancelInto: ["special", "ultimate"],
 };
 
 export const DEFAULT_SPECIAL_ATTACK_DEF: AttackDefinition = {
@@ -87,8 +88,7 @@ export function getAttackDefinition(
     case "special":
       return ELEMENT_SPECIAL_DEFINITIONS[element] ?? DEFAULT_SPECIAL_ATTACK_DEF;
     case "ultimate":
-      // Ultimate attacks arrive in Milestone 3
-      return null;
+      return ELEMENT_ULTIMATE_DEFINITIONS[element];
   }
 }
 

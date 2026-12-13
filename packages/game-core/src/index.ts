@@ -4,6 +4,7 @@ export * from "./types/input.js";
 export * from "./types/world.js";
 export * from "./characters/roster.js";
 export * from "./abilities/elementalSpecials.js";
+export * from "./abilities/elementalUltimates.js";
 export * from "./abilities/projectiles.js";
 export * from "./combat/attacks.js";
 export * from "./combat/hitboxes.js";

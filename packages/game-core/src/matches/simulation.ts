@@ -183,6 +183,22 @@ export function stepArenaWorld(
   );
   nextAttackInstanceId = p2Timer.nextAttackInstanceId;
 
+  const activationEvents: CombatEvent[] = [];
+  for (const fighter of [p1Timer.fighter, p2Timer.fighter]) {
+    if (
+      fighter.activeAttack &&
+      fighter.activeAttack.definition.type === "ultimate" &&
+      fighter.activeAttack.frame === 0
+    ) {
+      activationEvents.push({
+        kind: "ultimate-activated",
+        slot: fighter.slot,
+        element: fighter.element,
+        attackName: fighter.activeAttack.definition.name,
+      });
+    }
+  }
+
   const p1Physics = getFighterPhysicsForCharacter(p1Timer.fighter.characterId, world.physics);
   const p2Physics = getFighterPhysicsForCharacter(p2Timer.fighter.characterId, world.physics);
 
@@ -214,6 +230,7 @@ export function stepArenaWorld(
   );
 
   const allEvents: CombatEvent[] = [
+    ...activationEvents,
     ...spawned.events,
     ...melee.events,
     ...projectileStep.events,

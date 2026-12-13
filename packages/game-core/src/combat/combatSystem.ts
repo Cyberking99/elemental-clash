@@ -43,10 +43,10 @@ export function detectPressedAttack(
   input: PlayerInput,
   previousInput: PlayerInput,
 ): AttackType | null {
+  if (input.ultimate && !previousInput.ultimate) return "ultimate";
   if (input.special && !previousInput.special) return "special";
   if (input.heavyAttack && !previousInput.heavyAttack) return "heavy";
   if (input.lightAttack && !previousInput.lightAttack) return "light";
-  if (input.ultimate && !previousInput.ultimate) return "ultimate";
   return null;
 }
 
@@ -120,9 +120,16 @@ export function startAttackOnFighter(
     projectileSpawned: false,
   };
 
+  const nextState =
+    definition.type === "ultimate"
+      ? "ULTIMATE"
+      : definition.type === "special"
+        ? "SPECIAL_ATTACK"
+        : "ATTACKING";
+
   return {
     ...fighter,
-    state: definition.type === "special" ? "SPECIAL_ATTACK" : "ATTACKING",
+    state: nextState,
     isBlocking: false,
     energy: clamp(fighter.energy - definition.energyCost, 0, fighter.maxEnergy),
     specialCooldownFrames:

@@ -209,8 +209,12 @@ export class ArenaScene extends Phaser.Scene {
         this.prevFighterStates[i] !== fighter.state &&
         (fighter.state === "ATTACKING" || fighter.state === "SPECIAL_ATTACK")
       ) {
-        const atkType = fighter.activeAttack?.definition.type;
-        this.audioSystem.playSwing(atkType === "heavy" || atkType === "special");
+        const def = fighter.activeAttack?.definition;
+        if (fighter.state === "SPECIAL_ATTACK" && def && !def.projectile) {
+          this.audioSystem.playElementalCast(fighter.element);
+        } else {
+          this.audioSystem.playSwing(def?.type === "heavy" || def?.type === "special");
+        }
       }
       this.prevFighterStates[i] = fighter.state;
       this.prevGrounded[i] = fighter.grounded;

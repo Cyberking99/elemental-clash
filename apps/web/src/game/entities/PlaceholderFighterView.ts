@@ -206,11 +206,13 @@ export class PlaceholderFighterView {
         : manifest.displayScale;
     sprite.setScale(scaleX, scaleY);
 
-    // Crisp hit flash / ultimate glow tint
+    // Crisp hit flash / elemental attack illumination / ultimate glow tint
     if (hitFlash) {
       sprite.setTintFill(0xfef2f2);
     } else if (fighter.state === "ULTIMATE") {
-      sprite.setTint(0xfef08a);
+      sprite.setTint(this.palette.accent);
+    } else if (fighter.state === "SPECIAL_ATTACK") {
+      sprite.setTint(this.palette.bodyStroke);
     } else {
       sprite.clearTint();
     }
@@ -228,8 +230,12 @@ export class PlaceholderFighterView {
       this.lastAttackInstanceId = attackId;
     }
 
-    // Aura behind sprite & guard shield in front of sprite
-    const overlaySig = `${fighter.facing}|${fighter.state}|${ultimateAura}|${fighter.height}`;
+    // Aura behind sprite & element-colored guard shield in front of sprite
+    const isAttacking =
+      fighter.state === "ATTACKING" ||
+      fighter.state === "SPECIAL_ATTACK" ||
+      fighter.state === "ULTIMATE";
+    const overlaySig = `${fighter.facing}|${fighter.state}|${ultimateAura}|${fighter.height}|${isAttacking}`;
     if (overlaySig !== this.lastPoseSignature) {
       this.bodyGraphics.clear();
       this.overlayGraphics.clear();
@@ -238,22 +244,32 @@ export class PlaceholderFighterView {
       const height = fighter.height;
       const width = fighter.width;
 
+      // Subtle elemental ground ring under feet during attacks & specials
+      if (isAttacking) {
+        const ringAlpha =
+          fighter.state === "ULTIMATE" ? 0.85 : fighter.state === "SPECIAL_ATTACK" ? 0.65 : 0.36;
+        this.bodyGraphics.lineStyle(3, this.palette.bodyStroke, ringAlpha);
+        this.bodyGraphics.strokeEllipse(0, -4, width * 1.45, 28);
+        this.bodyGraphics.fillStyle(this.palette.bodyStroke, ringAlpha * 0.28);
+        this.bodyGraphics.fillEllipse(0, -height * 0.52, width * 1.32, height * 1.02);
+      }
+
       if (ultimateAura && fighter.state !== "DEFEATED") {
         this.bodyGraphics.fillStyle(
           this.palette.bodyStroke,
-          fighter.state === "ULTIMATE" ? 0.3 : 0.16,
+          fighter.state === "ULTIMATE" ? 0.34 : 0.16,
         );
-        this.bodyGraphics.fillEllipse(0, -height * 0.54, width * 1.55, height * 1.18);
-        this.bodyGraphics.lineStyle(3, 0xfef08a, fighter.state === "ULTIMATE" ? 0.92 : 0.5);
-        this.bodyGraphics.strokeEllipse(0, -height * 0.54, width * 1.4, height * 1.1);
+        this.bodyGraphics.fillEllipse(0, -height * 0.54, width * 1.58, height * 1.2);
+        this.bodyGraphics.lineStyle(3, this.palette.accent, fighter.state === "ULTIMATE" ? 0.95 : 0.55);
+        this.bodyGraphics.strokeEllipse(0, -height * 0.54, width * 1.44, height * 1.12);
       }
 
       if (fighter.state === "BLOCKING") {
         const shieldX = dir * (width * 0.68);
-        this.overlayGraphics.fillStyle(0x38bdf8, 0.22);
-        this.overlayGraphics.fillRoundedRect(shieldX - 9, -height + 16, 18, height - 32, 8);
-        this.overlayGraphics.lineStyle(4, 0x7dd3fc, 0.95);
-        this.overlayGraphics.strokeRoundedRect(shieldX - 9, -height + 16, 18, height - 32, 8);
+        this.overlayGraphics.fillStyle(this.palette.bodyStroke, 0.26);
+        this.overlayGraphics.fillRoundedRect(shieldX - 10, -height + 16, 20, height - 32, 9);
+        this.overlayGraphics.lineStyle(4, this.palette.accent, 0.95);
+        this.overlayGraphics.strokeRoundedRect(shieldX - 10, -height + 16, 20, height - 32, 9);
       }
 
       const labelHeight = fighter.state === "DEFEATED" ? 84 : height + 26;

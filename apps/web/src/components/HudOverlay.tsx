@@ -15,8 +15,11 @@ export function HudOverlay() {
   const activeScene = useAppStore((state) => state.activeScene);
   const showControls = useAppStore((state) => state.showControls);
   const debugHitboxes = useAppStore((state) => state.debugHitboxes);
+  const audioMuted = useAppStore((state) => state.audioMuted);
+  const audioVolume = useAppStore((state) => state.audioVolume);
   const toggleControls = useAppStore((state) => state.toggleControls);
   const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
+  const toggleMute = useAppStore((state) => state.toggleMute);
 
   if (activeScene === "MenuScene") {
     return (
@@ -132,6 +135,24 @@ export function HudOverlay() {
               }`}
             >
               Hitboxes {debugHitboxes ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={blurAfterClick(() => {
+                const nextMuted = !audioMuted;
+                toggleMute();
+                gameBridge.emit("audio-settings-changed", {
+                  muted: nextMuted,
+                  volume: audioVolume,
+                });
+              })}
+              className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                audioMuted
+                  ? "border-rose-400/60 bg-rose-500/20 text-rose-200"
+                  : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
+              }`}
+            >
+              {audioMuted ? "SFX Muted" : "SFX On"}
             </button>
             <button
               type="button"

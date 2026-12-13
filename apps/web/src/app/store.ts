@@ -12,12 +12,16 @@ interface AppUiState {
   activeScene: GameSceneKey;
   showControls: boolean;
   debugHitboxes: boolean;
+  audioMuted: boolean;
+  audioVolume: number;
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   toggleControls: () => void;
   setDebugHitboxes: (enabled: boolean) => void;
+  toggleMute: () => void;
+  setAudioVolume: (volume: number) => void;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
 }
@@ -30,6 +34,8 @@ export const useAppStore = create<AppUiState>((set) => ({
   activeScene: "BootScene",
   showControls: true,
   debugHitboxes: false,
+  audioMuted: false,
+  audioVolume: 0.7,
   selectedCharacters: {
     p1: "kael",
     p2: "mira",
@@ -43,6 +49,9 @@ export const useAppStore = create<AppUiState>((set) => ({
     })),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
   setDebugHitboxes: (enabled) => set({ debugHitboxes: enabled }),
+  toggleMute: () => set((state) => ({ audioMuted: !state.audioMuted })),
+  setAudioVolume: (volume) =>
+    set({ audioVolume: Math.max(0, Math.min(1, volume)) }),
   selectCharacter: (slot, characterId) =>
     set((state) => ({
       selectedCharacters: {

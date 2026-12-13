@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { gameBridge } from "../bridge.js";
 import { PlaceholderFighterView } from "../entities/PlaceholderFighterView.js";
 import { ArenaRenderer } from "../rendering/ArenaRenderer.js";
+import { AudioSystem } from "../systems/AudioSystem.js";
 import { CameraSystem } from "../systems/CameraSystem.js";
 import { EffectsSystem } from "../systems/EffectsSystem.js";
 import { HUDSystem } from "../systems/HUDSystem.js";
@@ -17,12 +18,14 @@ export class ArenaScene extends Phaser.Scene {
   private hudSystem: HUDSystem | null = null;
   private effectsSystem: EffectsSystem | null = null;
   private cameraSystem: CameraSystem | null = null;
+  private audioSystem: AudioSystem | null = null;
   private fighterViews: [PlaceholderFighterView, PlaceholderFighterView] | null = null;
 
   private unsubscribeMenu: (() => void) | null = null;
   private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeReset: (() => void) | null = null;
   private unsubscribeDebug: (() => void) | null = null;
+  private unsubscribeAudio: (() => void) | null = null;
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private announcedMatchEnd = false;
   private resultsCountdownMs: number | null = null;
@@ -32,7 +35,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { keyBindings, debugHitboxes, selectedCharacters } = useAppStore.getState();
+    const { keyBindings, debugHitboxes, selectedCharacters, audioMuted, audioVolume } =
+      useAppStore.getState();
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
 
@@ -52,6 +56,7 @@ export class ArenaScene extends Phaser.Scene {
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);
+    this.audioSystem = new AudioSystem({ muted: audioMuted, volume: audioVolume });
 
     const [p1, p2] = initialWorld.fighters;
     this.fighterViews = [
@@ -76,6 +81,10 @@ export class ArenaScene extends Phaser.Scene {
 
     this.unsubscribeDebug = gameBridge.on("toggle-debug-hitboxes", ({ enabled }) => {
       this.effectsSystem?.setDebugEnabled(enabled);
+    });
+
+    this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
+      this.audioSystem?.setSettings(settings);
     });
 
     this.handleUtilityKey = (event: KeyboardEvent) => {
@@ -119,6 +128,7 @@ export class ArenaScene extends Phaser.Scene {
     this.hudSystem.update(world, events, delta);
     this.effectsSystem.update(world, events, delta);
     this.cameraSystem.handleCombatEvents(events);
+    this.audioSystem?.handleCombatEvents(events);
 
     if (!this.announcedMatchEnd && world.roundPhase === "MATCH_OVER" && world.winnerSlot !== null) {
       this.announcedMatchEnd = true;
@@ -190,6 +200,14 @@ export class ArenaScene extends Phaser.Scene {
     if (this.unsubscribeDebug) {
       this.unsubscribeDebug();
       this.unsubscribeDebug = null;
+    }
+    if (this.audioSystem) {
+      this.audioSystem.destroy();
+      this.audioSystem = null;
+    }
+    if (this.unsubscribeAudio) {
+      this.unsubscribeAudio();
+      this.unsubscribeAudio = null;
     }
     if (this.handleUtilityKey) {
       window.removeEventListener("keydown", this.handleUtilityKey);

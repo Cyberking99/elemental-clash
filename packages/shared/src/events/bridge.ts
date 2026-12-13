@@ -25,6 +25,7 @@ export interface GameBridgeEvents {
   "reset-arena": undefined;
   "match-ended": MatchSummaryPayload;
   "toggle-debug-hitboxes": { enabled: boolean };
+  "audio-settings-changed": { muted: boolean; volume: number };
 }
 
 export type GameBridgeEventName = keyof GameBridgeEvents;

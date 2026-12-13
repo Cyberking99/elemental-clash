@@ -60,6 +60,24 @@ export const BAKED_FIGHTER_SPRITES: Partial<Record<CharacterId, FighterSpriteMan
       ko: { start: 43, end: 48, fps: 10, repeat: 0 },
     },
   },
+  doran: {
+    frameWidth: 256,
+    frameHeight: 256,
+    originX: 0.5,
+    originY: 0.895,
+    displayScale: 1.62,
+    clips: {
+      idle: { start: 0, end: 5, fps: 8, repeat: -1 },
+      walk: { start: 6, end: 11, fps: 10, repeat: -1 },
+      jump: { start: 12, end: 17, fps: 10, repeat: 0 },
+      light: { start: 18, end: 22, fps: 15, repeat: 0 },
+      heavy: { start: 23, end: 28, fps: 12, repeat: 0 },
+      special: { start: 29, end: 34, fps: 12, repeat: 0 },
+      block: { start: 35, end: 38, fps: 10, repeat: 0 },
+      hit: { start: 39, end: 42, fps: 12, repeat: 0 },
+      ko: { start: 43, end: 48, fps: 10, repeat: 0 },
+    },
+  },
 };
 
 export function getFighterTextureKey(characterId: CharacterId): string {

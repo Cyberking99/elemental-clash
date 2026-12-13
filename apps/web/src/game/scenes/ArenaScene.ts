@@ -15,6 +15,7 @@ const RESULTS_TRANSITION_DELAY_MS = 1850;
 export class ArenaScene extends Phaser.Scene {
   private inputSystem: InputSystem | null = null;
   private simulation: SimulationLoop | null = null;
+  private arenaRenderer: ArenaRenderer | null = null;
   private hudSystem: HUDSystem | null = null;
   private effectsSystem: EffectsSystem | null = null;
   private cameraSystem: CameraSystem | null = null;
@@ -49,8 +50,8 @@ export class ArenaScene extends Phaser.Scene {
     });
 
     const initialWorld = this.simulation.getWorld();
-    const renderer = new ArenaRenderer(this, initialWorld.arena);
-    renderer.renderStaticBackdrop();
+    this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena);
+    this.arenaRenderer.renderStaticBackdrop();
 
     this.hudSystem = new HUDSystem(this, initialWorld);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
@@ -108,7 +109,7 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     if (
       !this.inputSystem ||
       !this.simulation ||
@@ -123,10 +124,12 @@ export class ArenaScene extends Phaser.Scene {
     const inputs = this.inputSystem.sampleInputs();
     const { world, events } = this.simulation.step(delta, inputs);
 
-    this.fighterViews[0].sync(world.fighters[0]);
-    this.fighterViews[1].sync(world.fighters[1]);
+    this.arenaRenderer?.update(time);
+    this.fighterViews[0].sync(world.fighters[0], time);
+    this.fighterViews[1].sync(world.fighters[1], time);
     this.hudSystem.update(world, events, delta);
     this.effectsSystem.update(world, events, delta);
+    this.cameraSystem.updateFraming(world, delta);
     this.cameraSystem.handleCombatEvents(events);
     this.audioSystem?.handleCombatEvents(events);
 
@@ -162,6 +165,7 @@ export class ArenaScene extends Phaser.Scene {
     const resetWorld = this.simulation.reset();
     this.hudSystem.reset(resetWorld);
     this.effectsSystem.reset();
+    this.cameraSystem?.reset();
     this.fighterViews[0].sync(resetWorld.fighters[0]);
     this.fighterViews[1].sync(resetWorld.fighters[1]);
     this.hudSystem.update(resetWorld, [], 0);
@@ -200,6 +204,10 @@ export class ArenaScene extends Phaser.Scene {
     if (this.unsubscribeDebug) {
       this.unsubscribeDebug();
       this.unsubscribeDebug = null;
+    }
+    if (this.arenaRenderer) {
+      this.arenaRenderer.destroy();
+      this.arenaRenderer = null;
     }
     if (this.audioSystem) {
       this.audioSystem.destroy();

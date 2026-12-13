@@ -63,7 +63,7 @@ export class HUDSystem {
   private readonly centerGap = 110;
 
   constructor(scene: Phaser.Scene, initialWorld: ArenaWorldState) {
-    this.graphics = scene.add.graphics().setDepth(500);
+    this.graphics = scene.add.graphics().setDepth(500).setScrollFactor(0);
     const [p1, p2] = initialWorld.fighters;
     this.p1TrailHealth = p1.maxHealth;
     this.p2TrailHealth = p2.maxHealth;
@@ -83,7 +83,8 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 4,
       })
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p2NameText = scene.add
       .text(rightEndX, this.barTopY - 30, `[${p2.element.toUpperCase()}]  ${p2.name.toUpperCase()} · P2`, {
@@ -95,7 +96,8 @@ export class HUDSystem {
         strokeThickness: 4,
       })
       .setOrigin(1, 0)
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p1HpText = scene.add
       .text(leftStartX + this.barWidth - 10, this.barTopY + 5, `${p1.health}`, {
@@ -107,7 +109,8 @@ export class HUDSystem {
         strokeThickness: 3,
       })
       .setOrigin(1, 0)
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p2HpText = scene.add
       .text(this.centerX + this.centerGap + 10, this.barTopY + 5, `${p2.health}`, {
@@ -118,7 +121,8 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 3,
       })
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p1EnergyText = scene.add
       .text(leftStartX, this.barTopY + this.barHeight + 28, "ENERGY 0", {
@@ -129,7 +133,8 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 3,
       })
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p2EnergyText = scene.add
       .text(rightEndX, this.barTopY + this.barHeight + 28, "0 ENERGY", {
@@ -141,7 +146,8 @@ export class HUDSystem {
         strokeThickness: 3,
       })
       .setOrigin(1, 0)
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.timerText = scene.add
       .text(this.centerX, this.barTopY + this.barHeight / 2 - 2, "99", {
@@ -153,7 +159,8 @@ export class HUDSystem {
         strokeThickness: 6,
       })
       .setOrigin(0.5)
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.roundTagText = scene.add
       .text(this.centerX, this.barTopY + 52, "ROUND 1", {
@@ -166,7 +173,8 @@ export class HUDSystem {
         strokeThickness: 3,
       })
       .setOrigin(0.5)
-      .setDepth(510);
+      .setDepth(510)
+      .setScrollFactor(0);
 
     this.p1ComboText = scene.add
       .text(leftStartX, this.barTopY + 115, "", {
@@ -178,6 +186,7 @@ export class HUDSystem {
         strokeThickness: 6,
       })
       .setDepth(510)
+      .setScrollFactor(0)
       .setAlpha(0);
 
     this.p2ComboText = scene.add
@@ -191,6 +200,7 @@ export class HUDSystem {
       })
       .setOrigin(1, 0)
       .setDepth(510)
+      .setScrollFactor(0)
       .setAlpha(0);
 
     this.centerBannerText = scene.add
@@ -204,6 +214,7 @@ export class HUDSystem {
       })
       .setOrigin(0.5)
       .setDepth(520)
+      .setScrollFactor(0)
       .setAlpha(0);
 
     this.centerSubBannerText = scene.add
@@ -218,6 +229,7 @@ export class HUDSystem {
       })
       .setOrigin(0.5)
       .setDepth(520)
+      .setScrollFactor(0)
       .setAlpha(0);
   }
 

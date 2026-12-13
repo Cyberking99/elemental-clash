@@ -100,9 +100,16 @@ export class PlaceholderFighterView {
     this.sync(initial);
   }
 
-  sync(fighter: FighterCoreState): void {
+  sync(fighter: FighterCoreState, timeMs = 0): void {
     const floorScreenY = this.arena.groundY + fighter.transform.laneY;
-    const bodyScreenY = floorScreenY - fighter.transform.jumpHeight;
+    // Subtle procedural idle breath / walk stride bob (visual only — never alters game-core coordinates!)
+    const bobOffset =
+      fighter.state === "WALKING"
+        ? Math.abs(Math.sin(timeMs * 0.015)) * 7
+        : fighter.state === "IDLE"
+          ? Math.sin(timeMs * 0.0045) * 3
+          : 0;
+    const bodyScreenY = floorScreenY - fighter.transform.jumpHeight - bobOffset;
 
     // Ground shadow tracks x and laneY, shrinking and fading with altitude
     this.shadow.setPosition(fighter.transform.x, floorScreenY);
@@ -221,12 +228,58 @@ export class PlaceholderFighterView {
     g.fillStyle(this.palette.accent, isSpecial ? 1 : 0.9);
     g.fillRect(leanX - torsoWidth / 2 + 4, torsoTopY + torsoHeight * 0.56, torsoWidth - 8, 10);
 
+    // Distinct elemental silhouette accents per warrior
+    if (fighter.element === "earth") {
+      // Heavy beveled stone shoulder pauldrons for Doran
+      g.fillStyle(0x3f6212, 1);
+      g.lineStyle(2.5, 0xa3e635, 0.95);
+      g.fillRoundedRect(leanX - torsoWidth * 0.68, torsoTopY - 4, 24, 30, 6);
+      g.strokeRoundedRect(leanX - torsoWidth * 0.68, torsoTopY - 4, 24, 30, 6);
+      g.fillRoundedRect(leanX + torsoWidth * 0.68 - 24, torsoTopY - 4, 24, 30, 6);
+      g.strokeRoundedRect(leanX + torsoWidth * 0.68 - 24, torsoTopY - 4, 24, 30, 6);
+    } else if (fighter.element === "air" || fighter.element === "water") {
+      // Flowing elemental scarf/ribbon trailing behind Aeris & Mira
+      g.fillStyle(this.palette.bodyStroke, 0.85);
+      g.fillTriangle(
+        leanX - dir * 12,
+        torsoTopY + 6,
+        leanX - dir * (fighter.element === "air" ? 66 : 48),
+        torsoTopY + 18,
+        leanX - dir * 14,
+        torsoTopY + 26,
+      );
+    } else if (fighter.element === "fire") {
+      // Fiery shoulder flare accents for Kael
+      g.fillStyle(0xf97316, 0.85);
+      g.fillTriangle(
+        leanX - dir * 24,
+        torsoTopY + 4,
+        leanX - dir * 44,
+        torsoTopY - 14,
+        leanX - dir * 10,
+        torsoTopY + 16,
+      );
+    }
+
     // Head
     const headCenterY = -height + headRadius + 2;
     g.fillStyle(headFill, 1);
     g.lineStyle(3, bodyStroke, 1);
     g.fillCircle(leanX, headCenterY, headRadius);
     g.strokeCircle(leanX, headCenterY, headRadius);
+
+    // Fire flame crown crest for Kael
+    if (fighter.element === "fire") {
+      g.fillStyle(0xfef08a, 0.95);
+      g.fillTriangle(
+        leanX - 10,
+        headCenterY - headRadius + 2,
+        leanX,
+        headCenterY - headRadius - 18,
+        leanX + 10,
+        headCenterY - headRadius + 2,
+      );
+    }
 
     // Directional visor
     g.fillStyle(this.palette.accent, 1);

@@ -1,11 +1,45 @@
 import Phaser from "phaser";
-import type { CombatEvent } from "@elemental-clash/game-core";
+import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
+import type { ArenaWorldState, CombatEvent } from "@elemental-clash/game-core";
 
 export class CameraSystem {
   private readonly camera: Phaser.Cameras.Scene2D.Camera;
 
   constructor(scene: Phaser.Scene) {
     this.camera = scene.cameras.main;
+    this.camera.setBounds(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+  }
+
+  reset(): void {
+    this.camera.setZoom(1);
+    this.camera.centerOn(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2);
+  }
+
+  updateFraming(world: ArenaWorldState, deltaMs: number): void {
+    const [p1, p2] = world.fighters;
+    const midX = (p1.transform.x + p2.transform.x) / 2;
+    const maxJump = Math.max(p1.transform.jumpHeight, p2.transform.jumpHeight);
+    const separation = Math.abs(p2.transform.x - p1.transform.x);
+
+    // Subtle dynamic 2.5D zoom: zooms in slightly for intense close clashes, pulls back at full range
+    const normalizedDist = Phaser.Math.Clamp((separation - 260) / 920, 0, 1);
+    const targetZoom = Phaser.Math.Linear(1.075, 1.0, normalizedDist);
+
+    const lerp = Math.min(1, (deltaMs / 1000) * 6.5);
+    const nextZoom = Phaser.Math.Linear(this.camera.zoom, targetZoom, lerp);
+    this.camera.setZoom(nextZoom);
+
+    // Subtle pan toward midpoint while staying safely inside logical bounds
+    const desiredCenterX = Phaser.Math.Linear(GAME_DESIGN_WIDTH / 2, midX, 0.45);
+    const desiredCenterY = GAME_DESIGN_HEIGHT / 2 - Math.min(34, maxJump * 0.11);
+
+    const currentCenterX = this.camera.scrollX + GAME_DESIGN_WIDTH / 2;
+    const currentCenterY = this.camera.scrollY + GAME_DESIGN_HEIGHT / 2;
+
+    this.camera.centerOn(
+      Phaser.Math.Linear(currentCenterX, desiredCenterX, lerp),
+      Phaser.Math.Linear(currentCenterY, desiredCenterY, lerp),
+    );
   }
 
   handleCombatEvents(events: readonly CombatEvent[]): void {

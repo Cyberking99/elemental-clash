@@ -120,10 +120,11 @@ export class PlaceholderFighterView {
 
     const attackPhase = this.getAttackPhase(fighter);
     const hitFlash = fighter.hitstunFrames > 0 && fighter.hitstunFrames % 4 >= 2;
-    const signature = `${fighter.height}|${fighter.facing}|${fighter.state}|${attackPhase}|${hitFlash}`;
+    const ultimateAura = fighter.energy >= 100 || fighter.state === "ULTIMATE";
+    const signature = `${fighter.height}|${fighter.facing}|${fighter.state}|${attackPhase}|${hitFlash}|${ultimateAura}`;
 
     if (signature !== this.lastPoseSignature) {
-      this.redrawSilhouette(fighter, attackPhase, hitFlash);
+      this.redrawSilhouette(fighter, attackPhase, hitFlash, ultimateAura);
       const facingArrow = fighter.facing === "right" ? "→" : "←";
       const labelHeight = fighter.state === "DEFEATED" ? 72 : fighter.height;
       this.nameLabel.setPosition(0, -labelHeight - 24);
@@ -150,6 +151,7 @@ export class PlaceholderFighterView {
     fighter: FighterCoreState,
     attackPhase: "none" | "startup" | "active" | "recovery",
     hitFlash: boolean,
+    ultimateAura: boolean,
   ): void {
     const g = this.bodyGraphics;
     g.clear();
@@ -173,7 +175,14 @@ export class PlaceholderFighterView {
     const isCrouching = fighter.state === "CROUCHING";
     const isBlocking = fighter.state === "BLOCKING";
     const isHit = fighter.state === "HITSTUN" || fighter.state === "KNOCKBACK";
-    const isSpecial = fighter.state === "SPECIAL_ATTACK";
+    const isSpecial = fighter.state === "SPECIAL_ATTACK" || fighter.state === "ULTIMATE";
+
+    if (ultimateAura) {
+      g.fillStyle(this.palette.bodyStroke, fighter.state === "ULTIMATE" ? 0.28 : 0.14);
+      g.fillEllipse(0, -height * 0.5, width * 1.35, height * 1.12);
+      g.lineStyle(3, 0xfef08a, fighter.state === "ULTIMATE" ? 0.9 : 0.45);
+      g.strokeEllipse(0, -height * 0.5, width * 1.25, height * 1.06);
+    }
 
     const bodyFill = hitFlash ? 0xf8fafc : this.palette.bodyFill;
     const bodyStroke = hitFlash ? 0xef4444 : this.palette.bodyStroke;

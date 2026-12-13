@@ -9,6 +9,8 @@ import { InputSystem } from "../systems/InputSystem.js";
 import { SimulationLoop } from "../systems/SimulationLoop.js";
 import { useAppStore } from "../../app/store.js";
 
+const RESULTS_TRANSITION_DELAY_MS = 1850;
+
 export class ArenaScene extends Phaser.Scene {
   private inputSystem: InputSystem | null = null;
   private simulation: SimulationLoop | null = null;
@@ -18,27 +20,35 @@ export class ArenaScene extends Phaser.Scene {
   private fighterViews: [PlaceholderFighterView, PlaceholderFighterView] | null = null;
 
   private unsubscribeMenu: (() => void) | null = null;
+  private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeReset: (() => void) | null = null;
   private unsubscribeDebug: (() => void) | null = null;
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
-  private announcedKo = false;
+  private announcedMatchEnd = false;
+  private resultsCountdownMs: number | null = null;
 
   constructor() {
     super({ key: "ArenaScene" });
   }
 
   create(): void {
-    const { keyBindings, debugHitboxes } = useAppStore.getState();
-    this.announcedKo = false;
+    const { keyBindings, debugHitboxes, selectedCharacters } = useAppStore.getState();
+    this.announcedMatchEnd = false;
+    this.resultsCountdownMs = null;
 
     this.inputSystem = new InputSystem(keyBindings);
-    this.simulation = new SimulationLoop();
+    this.simulation = new SimulationLoop({
+      p1CharacterId: selectedCharacters.p1,
+      p2CharacterId: selectedCharacters.p2,
+      roundsToWin: 2,
+      startInCountdown: true,
+    });
 
     const initialWorld = this.simulation.getWorld();
     const renderer = new ArenaRenderer(this, initialWorld.arena);
     renderer.renderStaticBackdrop();
 
-    this.hudSystem = new HUDSystem(this);
+    this.hudSystem = new HUDSystem(this, initialWorld);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);
@@ -56,6 +66,10 @@ export class ArenaScene extends Phaser.Scene {
       this.scene.start("MenuScene");
     });
 
+    this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
+      this.scene.start("CharacterSelectScene");
+    });
+
     this.unsubscribeReset = gameBridge.on("reset-arena", () => {
       this.resetArena();
     });
@@ -68,9 +82,6 @@ export class ArenaScene extends Phaser.Scene {
       if (event.code === "Escape") {
         event.preventDefault();
         this.scene.start("MenuScene");
-      } else if (event.code === "KeyR" && this.announcedKo) {
-        event.preventDefault();
-        gameBridge.emit("reset-arena", undefined);
       } else if (event.code === "F1") {
         event.preventDefault();
         const next = !useAppStore.getState().debugHitboxes;
@@ -109,13 +120,26 @@ export class ArenaScene extends Phaser.Scene {
     this.effectsSystem.update(world, events, delta);
     this.cameraSystem.handleCombatEvents(events);
 
-    if (!this.announcedKo && world.winnerSlot !== null) {
-      this.announcedKo = true;
+    if (!this.announcedMatchEnd && world.roundPhase === "MATCH_OVER" && world.winnerSlot !== null) {
+      this.announcedMatchEnd = true;
+      this.resultsCountdownMs = RESULTS_TRANSITION_DELAY_MS;
       const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
       gameBridge.emit("match-ended", {
         winnerSlot: world.winnerSlot,
         winnerName: winner.name,
+        winnerElement: winner.element,
+        p1Name: world.fighters[0].name,
+        p2Name: world.fighters[1].name,
+        score: world.roundsWon,
       });
+    }
+
+    if (this.resultsCountdownMs !== null) {
+      this.resultsCountdownMs -= delta;
+      if (this.resultsCountdownMs <= 0) {
+        this.resultsCountdownMs = null;
+        this.scene.start("ResultsScene");
+      }
     }
   }
 
@@ -123,9 +147,10 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.simulation || !this.fighterViews || !this.hudSystem || !this.effectsSystem) {
       return;
     }
-    this.announcedKo = false;
+    this.announcedMatchEnd = false;
+    this.resultsCountdownMs = null;
     const resetWorld = this.simulation.reset();
-    this.hudSystem.reset();
+    this.hudSystem.reset(resetWorld);
     this.effectsSystem.reset();
     this.fighterViews[0].sync(resetWorld.fighters[0]);
     this.fighterViews[1].sync(resetWorld.fighters[1]);
@@ -153,6 +178,10 @@ export class ArenaScene extends Phaser.Scene {
     if (this.unsubscribeMenu) {
       this.unsubscribeMenu();
       this.unsubscribeMenu = null;
+    }
+    if (this.unsubscribeSelect) {
+      this.unsubscribeSelect();
+      this.unsubscribeSelect = null;
     }
     if (this.unsubscribeReset) {
       this.unsubscribeReset();

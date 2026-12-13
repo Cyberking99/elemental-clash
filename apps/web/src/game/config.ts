@@ -3,7 +3,9 @@ import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
 import { BootScene } from "./scenes/BootScene.js";
 import { PreloadScene } from "./scenes/PreloadScene.js";
 import { MenuScene } from "./scenes/MenuScene.js";
+import { CharacterSelectScene } from "./scenes/CharacterSelectScene.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
+import { ResultsScene } from "./scenes/ResultsScene.js";
 
 export function createPhaserConfig(parent: HTMLElement): Phaser.Types.Core.GameConfig {
   return {
@@ -22,6 +24,13 @@ export function createPhaserConfig(parent: HTMLElement): Phaser.Types.Core.GameC
       antialias: true,
       pixelArt: false,
     },
-    scene: [BootScene, PreloadScene, MenuScene, ArenaScene],
+    scene: [
+      BootScene,
+      PreloadScene,
+      MenuScene,
+      CharacterSelectScene,
+      ArenaScene,
+      ResultsScene,
+    ],
   };
 }

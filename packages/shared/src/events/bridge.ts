@@ -1,13 +1,29 @@
-import type { PlayerSlot } from "../constants/arena.js";
+import type { ElementType, PlayerSlot } from "../constants/arena.js";
 
-export type GameSceneKey = "BootScene" | "PreloadScene" | "MenuScene" | "ArenaScene";
+export type GameSceneKey =
+  | "BootScene"
+  | "PreloadScene"
+  | "MenuScene"
+  | "CharacterSelectScene"
+  | "ArenaScene"
+  | "ResultsScene";
+
+export interface MatchSummaryPayload {
+  readonly winnerSlot: PlayerSlot;
+  readonly winnerName: string;
+  readonly winnerElement: ElementType;
+  readonly p1Name: string;
+  readonly p2Name: string;
+  readonly score: { readonly p1: number; readonly p2: number };
+}
 
 export interface GameBridgeEvents {
   "scene-changed": { scene: GameSceneKey };
+  "open-character-select": undefined;
   "start-local-match": undefined;
   "return-to-menu": undefined;
   "reset-arena": undefined;
-  "match-ended": { winnerSlot: PlayerSlot; winnerName: string };
+  "match-ended": MatchSummaryPayload;
   "toggle-debug-hitboxes": { enabled: boolean };
 }
 

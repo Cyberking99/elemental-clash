@@ -5,6 +5,7 @@ import {
   type ArenaInputs,
   type ArenaWorldState,
   type CombatEvent,
+  type CreateArenaWorldOptions,
 } from "@elemental-clash/game-core";
 
 export interface SimulationStepResult {
@@ -13,11 +14,13 @@ export interface SimulationStepResult {
 }
 
 export class SimulationLoop {
+  private readonly initialOptions: CreateArenaWorldOptions;
   private world: ArenaWorldState;
   private accumulator = 0;
 
-  constructor(initialWorld: ArenaWorldState = createInitialArenaWorld()) {
-    this.world = initialWorld;
+  constructor(options: CreateArenaWorldOptions = {}) {
+    this.initialOptions = options;
+    this.world = createInitialArenaWorld(options);
   }
 
   getWorld(): ArenaWorldState {
@@ -25,10 +28,7 @@ export class SimulationLoop {
   }
 
   reset(): ArenaWorldState {
-    this.world = createInitialArenaWorld({
-      arena: this.world.arena,
-      physics: this.world.physics,
-    });
+    this.world = createInitialArenaWorld(this.initialOptions);
     this.accumulator = 0;
     return this.world;
   }

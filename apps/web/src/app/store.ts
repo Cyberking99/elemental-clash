@@ -2,39 +2,53 @@ import { create } from "zustand";
 import {
   DEFAULT_KEY_BINDINGS,
   type GameSceneKey,
+  type MatchSummaryPayload,
   type PlayerSlot,
   type TwoPlayerKeyBindings,
 } from "@elemental-clash/shared";
-
-export interface MatchWinnerBanner {
-  readonly slot: PlayerSlot;
-  readonly name: string;
-}
+import type { CharacterId } from "@elemental-clash/game-core";
 
 interface AppUiState {
   activeScene: GameSceneKey;
   showControls: boolean;
   debugHitboxes: boolean;
-  matchWinner: MatchWinnerBanner | null;
+  selectedCharacters: Record<PlayerSlot, CharacterId>;
+  matchSummary: MatchSummaryPayload | null;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   toggleControls: () => void;
   setDebugHitboxes: (enabled: boolean) => void;
-  setMatchWinner: (winner: MatchWinnerBanner | null) => void;
+  selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
+  setMatchSummary: (summary: MatchSummaryPayload | null) => void;
 }
 
 /**
  * Low-frequency application UI state only.
- * Per-frame combat, health, energy, and physics state stay strictly inside Phaser / game-core.
+ * Per-frame combat, health, energy, timer, and physics state stay strictly inside Phaser / game-core.
  */
 export const useAppStore = create<AppUiState>((set) => ({
   activeScene: "BootScene",
   showControls: true,
   debugHitboxes: false,
-  matchWinner: null,
+  selectedCharacters: {
+    p1: "kael",
+    p2: "mira",
+  },
+  matchSummary: null,
   keyBindings: DEFAULT_KEY_BINDINGS,
-  setActiveScene: (scene) => set({ activeScene: scene, matchWinner: null }),
+  setActiveScene: (scene) =>
+    set((state) => ({
+      activeScene: scene,
+      matchSummary: scene === "ResultsScene" || scene === "ArenaScene" ? state.matchSummary : null,
+    })),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
   setDebugHitboxes: (enabled) => set({ debugHitboxes: enabled }),
-  setMatchWinner: (winner) => set({ matchWinner: winner }),
+  selectCharacter: (slot, characterId) =>
+    set((state) => ({
+      selectedCharacters: {
+        ...state.selectedCharacters,
+        [slot]: characterId,
+      },
+    })),
+  setMatchSummary: (summary) => set({ matchSummary: summary }),
 }));

@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { ArenaBoundsConfig } from "@elemental-clash/shared";
+import type { ArenaBoundsConfig, ElementType } from "@elemental-clash/shared";
 import {
   getActiveAttackHitbox,
   getFighterHurtbox,
@@ -26,6 +26,13 @@ interface DamagePopup {
   durationMs: number;
   velocityY: number;
 }
+
+const ELEMENT_VFX_COLOR: Record<ElementType, number> = {
+  fire: 0xf97316,
+  water: 0x38bdf8,
+  earth: 0x84cc16,
+  air: 0xe2e8f0,
+};
 
 export class EffectsSystem {
   private readonly scene: Phaser.Scene;
@@ -66,19 +73,20 @@ export class EffectsSystem {
       if (event.kind === "hit") {
         const screenX = event.impactX;
         const screenY = this.arena.groundY - event.impactY;
-        const color = event.blocked
-          ? 0x38bdf8
-          : event.element === "fire"
-            ? 0xf97316
-            : 0x38bdf8;
+        const color = event.blocked ? 0x38bdf8 : ELEMENT_VFX_COLOR[event.element];
 
         this.bursts.push({
           x: screenX,
           y: screenY,
           color,
           ageMs: 0,
-          durationMs: event.blocked ? 180 : 240,
-          maxRadius: event.attackType === "light" ? 46 : 74,
+          durationMs: event.attackType === "ultimate" ? 360 : event.blocked ? 180 : 240,
+          maxRadius:
+            event.attackType === "ultimate"
+              ? 125
+              : event.attackType === "light"
+                ? 46
+                : 74,
           blocked: event.blocked,
         });
 
@@ -91,7 +99,13 @@ export class EffectsSystem {
         const text = this.scene.add
           .text(screenX, screenY - 18, label, {
             fontFamily: "system-ui, sans-serif",
-            fontSize: event.blocked ? "18px" : event.attackType === "light" ? "24px" : "30px",
+            fontSize: event.blocked
+              ? "18px"
+              : event.attackType === "ultimate"
+                ? "40px"
+                : event.attackType === "light"
+                  ? "24px"
+                  : "30px",
             fontStyle: "900",
             color: event.blocked ? "#7dd3fc" : "#fef08a",
             stroke: "#020617",
@@ -103,8 +117,8 @@ export class EffectsSystem {
         this.popups.push({
           text,
           ageMs: 0,
-          durationMs: 650,
-          velocityY: -85,
+          durationMs: 680,
+          velocityY: -88,
         });
       }
     }
@@ -123,7 +137,7 @@ export class EffectsSystem {
     const g = this.vfxGraphics;
     g.clear();
 
-    // 1. Active melee / elemental whip slash arcs
+    // 1. Active melee, elemental special, and ultimate area VFX
     for (const fighter of world.fighters) {
       const active = fighter.activeAttack;
       if (!active || active.definition.projectile) continue;
@@ -134,55 +148,115 @@ export class EffectsSystem {
 
       const centerX = hitbox.x + hitbox.width / 2;
       const centerY = this.arena.groundY - (hitbox.y + hitbox.height / 2);
-      const isWaterWhip = active.definition.id === "water-tidal-whip";
+      const id = active.definition.id;
 
-      if (isWaterWhip) {
-        // Sweeping cyan water whip surge
+      if (id === "water-tidal-whip") {
         g.fillStyle(0x0ea5e9, 0.34);
         g.fillEllipse(centerX, centerY, hitbox.width, hitbox.height * 0.85);
         g.lineStyle(5, 0x7dd3fc, 0.95);
         g.strokeEllipse(centerX, centerY, hitbox.width * 0.95, hitbox.height * 0.55);
-        g.lineStyle(2.5, 0xe0f2fe, 0.9);
-        g.beginPath();
-        g.moveTo(fighter.transform.x, centerY + 6);
-        g.lineTo(centerX + (fighter.facing === "right" ? hitbox.width * 0.45 : -hitbox.width * 0.45), centerY - 6);
-        g.strokePath();
+      } else if (id === "air-gale-dash") {
+        const dir = fighter.facing === "right" ? 1 : -1;
+        g.fillStyle(0xe2e8f0, 0.25);
+        g.fillEllipse(centerX, centerY, hitbox.width * 1.1, hitbox.height * 0.8);
+        g.lineStyle(4, 0xffffff, 0.9);
+        for (const offsetY of [-22, 0, 22]) {
+          g.beginPath();
+          g.moveTo(centerX - dir * 72, centerY + offsetY);
+          g.lineTo(centerX + dir * 58, centerY + offsetY * 0.5);
+          g.strokePath();
+        }
+      } else if (id === "fire-inferno-nova") {
+        g.fillStyle(0xea580c, 0.36);
+        g.fillEllipse(centerX, centerY, hitbox.width, hitbox.height);
+        g.fillStyle(0xf97316, 0.5);
+        g.fillEllipse(centerX, centerY, hitbox.width * 0.72, hitbox.height * 0.72);
+        g.fillStyle(0xfef08a, 0.7);
+        g.fillEllipse(centerX, centerY, hitbox.width * 0.42, hitbox.height * 0.42);
+        g.lineStyle(6, 0xfef08a, 0.95);
+        g.strokeEllipse(centerX, centerY, hitbox.width * 0.96, hitbox.height * 0.92);
+      } else if (id === "earth-tectonic-earthquake") {
+        const topY = this.arena.groundY - (hitbox.y + hitbox.height);
+        g.fillStyle(0x65a30d, 0.32);
+        g.fillRect(hitbox.x, topY, hitbox.width, hitbox.height);
+        g.fillStyle(0xa3e635, 0.82);
+        const spikes = 7;
+        const spikeW = hitbox.width / spikes;
+        for (let i = 0; i < spikes; i += 1) {
+          const sx = hitbox.x + i * spikeW;
+          g.fillTriangle(
+            sx + 4,
+            this.arena.groundY,
+            sx + spikeW / 2,
+            topY - 12,
+            sx + spikeW - 4,
+            this.arena.groundY,
+          );
+        }
+      } else if (id === "air-tempest-cyclone") {
+        g.fillStyle(0x94a3b8, 0.24);
+        g.fillEllipse(centerX, centerY, hitbox.width, hitbox.height);
+        g.lineStyle(4, 0xf8fafc, 0.9);
+        for (let ring = 0; ring < 5; ring += 1) {
+          const ringY = this.arena.groundY - (hitbox.y + 28 + ring * 55);
+          const ringW = hitbox.width * (0.45 + ring * 0.13);
+          g.strokeEllipse(centerX, ringY, ringW, 24);
+        }
       } else {
-        const slashColor = fighter.element === "fire" ? 0xfb923c : 0x38bdf8;
-        const coreColor = fighter.element === "fire" ? 0xfef08a : 0xe0f2fe;
+        const slashColor = ELEMENT_VFX_COLOR[fighter.element];
         g.fillStyle(slashColor, 0.28);
         g.fillEllipse(centerX, centerY, hitbox.width, hitbox.height);
-        g.lineStyle(4, coreColor, 0.85);
+        g.lineStyle(4, 0xfef08a, 0.85);
         g.strokeEllipse(centerX, centerY, hitbox.width * 0.85, hitbox.height * 0.72);
       }
     }
 
-    // 2. Active elemental projectiles (Kael's Flame Surge, etc.)
+    // 2. Active elemental projectiles (Flame Surge, Boulder Toss, Abyssal Tidal Wave)
     for (const proj of world.projectiles) {
       const sx = proj.x;
       const sy = this.arena.groundY - proj.y;
       const dir = proj.velocityX >= 0 ? 1 : -1;
 
-      const outerColor = proj.element === "fire" ? 0xea580c : 0x0284c7;
-      const midColor = proj.element === "fire" ? 0xf97316 : 0x38bdf8;
-      const coreColor = proj.element === "fire" ? 0xfef08a : 0xe0f2fe;
-
-      // Trailing elemental tail
-      g.fillStyle(outerColor, 0.38);
-      g.fillTriangle(
-        sx - dir * 74,
-        sy,
-        sx - dir * 10,
-        sy - proj.height * 0.46,
-        sx - dir * 10,
-        sy + proj.height * 0.46,
-      );
-
-      // Core orb
-      g.fillStyle(midColor, 0.9);
-      g.fillEllipse(sx, sy, proj.width, proj.height);
-      g.fillStyle(coreColor, 1);
-      g.fillEllipse(sx + dir * 6, sy, proj.width * 0.52, proj.height * 0.52);
+      if (proj.element === "earth") {
+        // Spinning jagged earth boulder
+        g.fillStyle(0x3f6212, 0.35);
+        g.fillEllipse(sx - dir * 32, sy + 6, proj.width * 1.1, proj.height * 0.65);
+        g.fillStyle(0x4d7c0f, 1);
+        g.lineStyle(4, 0xa3e635, 0.95);
+        g.fillCircle(sx, sy, proj.width * 0.48);
+        g.strokeCircle(sx, sy, proj.width * 0.48);
+        g.fillStyle(0xd9f99d, 0.7);
+        g.fillCircle(sx + dir * 10, sy - 8, 10);
+      } else if (proj.element === "water" && proj.isUltimate) {
+        // Giant Abyssal Tidal Wave crest
+        g.fillStyle(0x0284c7, 0.55);
+        g.fillRoundedRect(
+          sx - proj.width / 2,
+          sy - proj.height / 2,
+          proj.width,
+          proj.height,
+          28,
+        );
+        g.fillStyle(0x38bdf8, 0.85);
+        g.fillEllipse(sx + dir * 16, sy - 22, proj.width * 0.92, proj.height * 0.65);
+        g.lineStyle(6, 0xe0f2fe, 0.95);
+        g.strokeEllipse(sx + dir * 20, sy - 34, proj.width * 0.75, proj.height * 0.35);
+      } else {
+        // Fire Flame Surge fireball
+        g.fillStyle(0xea580c, 0.38);
+        g.fillTriangle(
+          sx - dir * 74,
+          sy,
+          sx - dir * 10,
+          sy - proj.height * 0.46,
+          sx - dir * 10,
+          sy + proj.height * 0.46,
+        );
+        g.fillStyle(0xf97316, 0.9);
+        g.fillEllipse(sx, sy, proj.width, proj.height);
+        g.fillStyle(0xfef08a, 1);
+        g.fillEllipse(sx + dir * 6, sy, proj.width * 0.52, proj.height * 0.52);
+      }
     }
 
     // 3. Expanding hit & block sparks

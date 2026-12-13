@@ -11,6 +11,7 @@ interface AmbientOrb {
 }
 
 export class MenuScene extends Phaser.Scene {
+  private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeStart: (() => void) | null = null;
   private onKeyDown: ((event: KeyboardEvent) => void) | null = null;
   private orbs: AmbientOrb[] = [];
@@ -26,6 +27,10 @@ export class MenuScene extends Phaser.Scene {
 
     gameBridge.emit("scene-changed", { scene: "MenuScene" });
 
+    this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
+      this.scene.start("CharacterSelectScene");
+    });
+
     this.unsubscribeStart = gameBridge.on("start-local-match", () => {
       this.scene.start("ArenaScene");
     });
@@ -33,7 +38,7 @@ export class MenuScene extends Phaser.Scene {
     this.onKeyDown = (event: KeyboardEvent) => {
       if (event.code === "Enter") {
         event.preventDefault();
-        this.scene.start("ArenaScene");
+        this.scene.start("CharacterSelectScene");
       }
     };
     window.addEventListener("keydown", this.onKeyDown);
@@ -108,6 +113,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    if (this.unsubscribeSelect) {
+      this.unsubscribeSelect();
+      this.unsubscribeSelect = null;
+    }
     if (this.unsubscribeStart) {
       this.unsubscribeStart();
       this.unsubscribeStart = null;

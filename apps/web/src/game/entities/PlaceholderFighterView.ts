@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { ArenaBoundsConfig } from "@elemental-clash/shared";
-import type { FighterCoreState } from "@elemental-clash/game-core";
+import { isAttackInActiveWindow, type FighterCoreState } from "@elemental-clash/game-core";
 
 interface FighterPalette {
   bodyFill: number;
@@ -51,16 +51,21 @@ export class PlaceholderFighterView {
   private readonly nameLabel: Phaser.GameObjects.Text;
   private readonly stateLabel: Phaser.GameObjects.Text;
 
-  private lastRenderedHeight = -1;
-  private lastRenderedFacing: FighterCoreState["facing"] | null = null;
-  private lastRenderedState: FighterCoreState["state"] | null = null;
+  private lastPoseSignature = "";
 
   constructor(scene: Phaser.Scene, arena: ArenaBoundsConfig, initial: FighterCoreState) {
     this.arena = arena;
     this.palette = ELEMENT_PALETTES[initial.element];
 
     this.shadow = scene.add
-      .ellipse(initial.transform.x, arena.groundY + initial.transform.laneY, initial.width * 1.15, 30, 0x020617, 0.55)
+      .ellipse(
+        initial.transform.x,
+        arena.groundY + initial.transform.laneY,
+        initial.width * 1.15,
+        30,
+        0x020617,
+        0.55,
+      )
       .setDepth(50);
 
     this.bodyGraphics = scene.add.graphics();
@@ -68,7 +73,7 @@ export class PlaceholderFighterView {
     this.nameLabel = scene.add
       .text(0, 0, `${initial.slot.toUpperCase()} · ${initial.name.toUpperCase()}`, {
         fontFamily: "system-ui, sans-serif",
-        fontSize: "18px",
+        fontSize: "17px",
         fontStyle: "bold",
         color: this.palette.tagColor,
         stroke: "#020617",
@@ -79,7 +84,7 @@ export class PlaceholderFighterView {
     this.stateLabel = scene.add
       .text(0, 0, "", {
         fontFamily: "ui-monospace, SFMono-Regular, monospace",
-        fontSize: "13px",
+        fontSize: "12px",
         color: "#cbd5e1",
         stroke: "#020617",
         strokeThickness: 3,
@@ -102,27 +107,29 @@ export class PlaceholderFighterView {
     // Ground shadow tracks x and laneY, shrinking and fading with altitude
     this.shadow.setPosition(fighter.transform.x, floorScreenY);
     const heightRatio = Math.min(1, fighter.transform.jumpHeight / 340);
-    this.shadow.setScale(1 - heightRatio * 0.48, 1 - heightRatio * 0.42);
+    const defeatedScaleX = fighter.state === "DEFEATED" ? 1.45 : 1;
+    this.shadow.setScale(
+      (1 - heightRatio * 0.48) * defeatedScaleX,
+      1 - heightRatio * 0.42,
+    );
     this.shadow.setAlpha(0.55 - heightRatio * 0.34);
 
     // Fighter body position + depth sorting along laneY
     this.container.setPosition(fighter.transform.x, bodyScreenY);
     this.container.setDepth(100 + fighter.transform.laneY);
 
-    if (
-      this.lastRenderedHeight !== fighter.height ||
-      this.lastRenderedFacing !== fighter.facing ||
-      this.lastRenderedState !== fighter.state
-    ) {
-      this.redrawSilhouette(fighter);
-      const facingArrow = fighter.facing === "right" ? "→" : "←";
-      this.nameLabel.setPosition(0, -fighter.height - 26);
-      this.stateLabel.setPosition(0, -fighter.height - 6);
-      this.stateLabel.setText(`${fighter.state} ${facingArrow}`);
+    const attackPhase = this.getAttackPhase(fighter);
+    const hitFlash = fighter.hitstunFrames > 0 && fighter.hitstunFrames % 4 >= 2;
+    const signature = `${fighter.height}|${fighter.facing}|${fighter.state}|${attackPhase}|${hitFlash}`;
 
-      this.lastRenderedHeight = fighter.height;
-      this.lastRenderedFacing = fighter.facing;
-      this.lastRenderedState = fighter.state;
+    if (signature !== this.lastPoseSignature) {
+      this.redrawSilhouette(fighter, attackPhase, hitFlash);
+      const facingArrow = fighter.facing === "right" ? "→" : "←";
+      const labelHeight = fighter.state === "DEFEATED" ? 72 : fighter.height;
+      this.nameLabel.setPosition(0, -labelHeight - 24);
+      this.stateLabel.setPosition(0, -labelHeight - 5);
+      this.stateLabel.setText(`${fighter.state} ${facingArrow}`);
+      this.lastPoseSignature = signature;
     }
   }
 
@@ -131,15 +138,55 @@ export class PlaceholderFighterView {
     this.container.destroy(true);
   }
 
-  private redrawSilhouette(fighter: FighterCoreState): void {
+  private getAttackPhase(fighter: FighterCoreState): "none" | "startup" | "active" | "recovery" {
+    const active = fighter.activeAttack;
+    if (!active) return "none";
+    if (active.frame < active.definition.startupFrames) return "startup";
+    if (isAttackInActiveWindow(active.definition, active.frame)) return "active";
+    return "recovery";
+  }
+
+  private redrawSilhouette(
+    fighter: FighterCoreState,
+    attackPhase: "none" | "startup" | "active" | "recovery",
+    hitFlash: boolean,
+  ): void {
     const g = this.bodyGraphics;
     g.clear();
 
     const dir = fighter.facing === "right" ? 1 : -1;
+
+    if (fighter.state === "DEFEATED") {
+      // Downed horizontal silhouette on the arena floor
+      g.fillStyle(0x1e293b, 0.95);
+      g.lineStyle(3, this.palette.bodyStroke, 0.65);
+      g.fillRoundedRect(-76, -42, 130, 36, 12);
+      g.strokeRoundedRect(-76, -42, 130, 36, 12);
+      g.fillStyle(this.palette.headFill, 0.85);
+      g.fillCircle(-dir * 72, -26, 20);
+      g.strokeCircle(-dir * 72, -26, 20);
+      return;
+    }
+
     const width = fighter.width;
     const height = fighter.height;
     const isCrouching = fighter.state === "CROUCHING";
-    const isJumping = fighter.state === "JUMPING";
+    const isBlocking = fighter.state === "BLOCKING";
+    const isHit = fighter.state === "HITSTUN" || fighter.state === "KNOCKBACK";
+    const isSpecial = fighter.state === "SPECIAL_ATTACK";
+
+    const bodyFill = hitFlash ? 0xf8fafc : this.palette.bodyFill;
+    const bodyStroke = hitFlash ? 0xef4444 : this.palette.bodyStroke;
+    const headFill = hitFlash ? 0xfee2e2 : this.palette.headFill;
+
+    // Slight body lean for startup windup, active lunge, or hitstun recoil
+    const leanX = isHit
+      ? -dir * 14
+      : attackPhase === "startup"
+        ? -dir * 10
+        : attackPhase === "active"
+          ? dir * 14
+          : 0;
 
     const headRadius = 24;
     const torsoHeight = Math.max(54, height - headRadius * 2 - 22);
@@ -148,7 +195,7 @@ export class PlaceholderFighterView {
 
     // Legs / stance base
     g.fillStyle(0x0f172a, 0.95);
-    g.lineStyle(2, this.palette.bodyStroke, 0.85);
+    g.lineStyle(2, bodyStroke, 0.85);
     const legHeight = isCrouching ? 24 : 36;
     g.fillRoundedRect(-torsoWidth * 0.45, -legHeight, torsoWidth * 0.36, legHeight, 6);
     g.strokeRoundedRect(-torsoWidth * 0.45, -legHeight, torsoWidth * 0.36, legHeight, 6);
@@ -156,37 +203,62 @@ export class PlaceholderFighterView {
     g.strokeRoundedRect(torsoWidth * 0.09, -legHeight, torsoWidth * 0.36, legHeight, 6);
 
     // Torso tunic
-    g.fillStyle(this.palette.bodyFill, 1);
-    g.lineStyle(3, this.palette.bodyStroke, 1);
-    g.fillRoundedRect(-torsoWidth / 2, torsoTopY, torsoWidth, torsoHeight, 14);
-    g.strokeRoundedRect(-torsoWidth / 2, torsoTopY, torsoWidth, torsoHeight, 14);
+    g.fillStyle(bodyFill, 1);
+    g.lineStyle(3, bodyStroke, 1);
+    g.fillRoundedRect(leanX - torsoWidth / 2, torsoTopY, torsoWidth, torsoHeight, 14);
+    g.strokeRoundedRect(leanX - torsoWidth / 2, torsoTopY, torsoWidth, torsoHeight, 14);
 
     // Elemental sash / belt
-    g.fillStyle(this.palette.accent, 0.9);
-    g.fillRect(-torsoWidth / 2 + 4, torsoTopY + torsoHeight * 0.56, torsoWidth - 8, 10);
+    g.fillStyle(this.palette.accent, isSpecial ? 1 : 0.9);
+    g.fillRect(leanX - torsoWidth / 2 + 4, torsoTopY + torsoHeight * 0.56, torsoWidth - 8, 10);
 
     // Head
     const headCenterY = -height + headRadius + 2;
-    g.fillStyle(this.palette.headFill, 1);
-    g.lineStyle(3, this.palette.bodyStroke, 1);
-    g.fillCircle(0, headCenterY, headRadius);
-    g.strokeCircle(0, headCenterY, headRadius);
+    g.fillStyle(headFill, 1);
+    g.lineStyle(3, bodyStroke, 1);
+    g.fillCircle(leanX, headCenterY, headRadius);
+    g.strokeCircle(leanX, headCenterY, headRadius);
 
-    // Directional visor & headband tail so facing direction is immediately obvious
+    // Directional visor
     g.fillStyle(this.palette.accent, 1);
-    const visorX = dir > 0 ? 4 : -20;
+    const visorX = leanX + (dir > 0 ? 4 : -20);
     g.fillRoundedRect(visorX, headCenterY - 6, 16, 8, 3);
 
-    // Leading martial-arts guard fist protruding in the facing direction
-    const fistX = dir * (torsoWidth * 0.52);
-    const fistY = torsoTopY + (isJumping ? 18 : 28);
-    g.fillStyle(this.palette.accent, 1);
-    g.lineStyle(2, this.palette.bodyStroke, 1);
-    g.fillCircle(fistX, fistY, 11);
-    g.strokeCircle(fistX, fistY, 11);
+    // Leading strike fist (pulls back in startup, thrusts out on active frames)
+    const fistExtension =
+      attackPhase === "active"
+        ? isSpecial
+          ? torsoWidth * 1.1
+          : torsoWidth * 0.95
+        : attackPhase === "startup"
+          ? torsoWidth * 0.2
+          : torsoWidth * 0.52;
 
-    // Directional arrow indicator at feet level for unmistakable facing feedback
-    g.fillStyle(this.palette.bodyStroke, 0.85);
+    const fistX = leanX + dir * fistExtension;
+    const fistY = torsoTopY + (attackPhase === "active" ? 26 : 30);
+    const fistRadius = attackPhase === "active" ? 15 : 11;
+
+    if (attackPhase === "active" || isSpecial) {
+      g.fillStyle(bodyStroke, 0.35);
+      g.fillCircle(fistX, fistY, fistRadius + 8);
+    }
+
+    g.fillStyle(this.palette.accent, 1);
+    g.lineStyle(2, bodyStroke, 1);
+    g.fillCircle(fistX, fistY, fistRadius);
+    g.strokeCircle(fistX, fistY, fistRadius);
+
+    // Curved elemental guard shield while blocking
+    if (isBlocking) {
+      const shieldX = dir * (width * 0.58);
+      g.fillStyle(0x38bdf8, 0.22);
+      g.fillRoundedRect(shieldX - 9, -height + 24, 18, height - 42, 8);
+      g.lineStyle(4, 0x7dd3fc, 0.95);
+      g.strokeRoundedRect(shieldX - 9, -height + 24, 18, height - 42, 8);
+    }
+
+    // Directional feet arrow
+    g.fillStyle(bodyStroke, 0.85);
     g.beginPath();
     const arrowBaseX = dir * (width * 0.52);
     const arrowTipX = dir * (width * 0.68);

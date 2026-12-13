@@ -4,10 +4,23 @@ import { useAppStore } from "../app/store.js";
 
 export function useGameBridge(): void {
   const setActiveScene = useAppStore((state) => state.setActiveScene);
+  const setMatchWinner = useAppStore((state) => state.setMatchWinner);
 
   useEffect(() => {
-    return gameBridge.on("scene-changed", ({ scene }) => {
+    const offScene = gameBridge.on("scene-changed", ({ scene }) => {
       setActiveScene(scene);
     });
-  }, [setActiveScene]);
+    const offMatchEnded = gameBridge.on("match-ended", ({ winnerSlot, winnerName }) => {
+      setMatchWinner({ slot: winnerSlot, name: winnerName });
+    });
+    const offReset = gameBridge.on("reset-arena", () => {
+      setMatchWinner(null);
+    });
+
+    return () => {
+      offScene();
+      offMatchEnded();
+      offReset();
+    };
+  }, [setActiveScene, setMatchWinner]);
 }

@@ -14,19 +14,20 @@ describe("SimulationLoop fixed-timestep runner", () => {
 
     // Half a tick (~8.33ms) should not advance simulation yet
     const afterHalf = loop.step((FIXED_DT * 1000) / 2, inputs);
-    expect(afterHalf.tick).toBe(0);
+    expect(afterHalf.world.tick).toBe(0);
+    expect(afterHalf.events).toEqual([]);
 
     // Second half completes 1 full fixed tick
     const afterFull = loop.step((FIXED_DT * 1000) / 2 + 0.1, inputs);
-    expect(afterFull.tick).toBe(1);
-    expect(afterFull.fighters[0].transform.x).toBeGreaterThan(
-      afterHalf.fighters[0].transform.x,
+    expect(afterFull.world.tick).toBe(1);
+    expect(afterFull.world.fighters[0].transform.x).toBeGreaterThan(
+      afterHalf.world.fighters[0].transform.x,
     );
   });
 
   it("clamps oversized frame deltas (e.g. tab switch) to prevent spiral of death", () => {
     const loop = new SimulationLoop();
-    const world = loop.step(5000, {
+    const { world } = loop.step(5000, {
       p1: createPlayerInput({ right: true }),
       p2: EMPTY_PLAYER_INPUT,
     });

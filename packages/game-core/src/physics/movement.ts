@@ -225,12 +225,23 @@ export function resolveFighterPushboxes(
   return [nextP1, nextP2];
 }
 
+function canAutoFace(fighter: FighterCoreState): boolean {
+  return (
+    fighter.grounded &&
+    !fighter.isBlocking &&
+    fighter.activeAttack === null &&
+    fighter.hitstunFrames === 0 &&
+    fighter.blockstunFrames === 0 &&
+    fighter.state !== "DEFEATED"
+  );
+}
+
 function resolveFacingForFighter(
   self: FighterCoreState,
   opponent: FighterCoreState,
 ): FacingDirection {
-  // Preserve facing while airborne so crossover jumps flip cleanly on landing.
-  if (!self.grounded) {
+  // Preserve facing while airborne, attacking, stunned, or defeated.
+  if (!canAutoFace(self)) {
     return self.facing;
   }
   if (opponent.transform.x > self.transform.x) {

@@ -1,4 +1,6 @@
 import type { ElementType, PlayerSlot } from "@elemental-clash/shared";
+import type { ActiveAttackState, BufferedAttack } from "./combat.js";
+import type { PlayerInput } from "./input.js";
 
 export type FacingDirection = "left" | "right";
 
@@ -40,4 +42,12 @@ export interface FighterCoreState {
   readonly energy: number;
   readonly maxEnergy: number;
   readonly isBlocking: boolean;
+  readonly activeAttack: ActiveAttackState | null;
+  readonly bufferedAttack: BufferedAttack | null;
+  readonly hitstunFrames: number;
+  readonly blockstunFrames: number;
+  readonly specialCooldownFrames: number;
+  readonly comboCountReceived: number;
+  readonly lastHitByAttackId: number | null;
+  readonly previousInput: PlayerInput;
 }

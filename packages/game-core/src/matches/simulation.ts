@@ -7,12 +7,19 @@ import {
   type PlayerSlot,
 } from "@elemental-clash/shared";
 import {
+  advanceFighterCombatTimers,
+  captureBufferedAttack,
+  resolveMeleeHits,
+  stepNonLocomotionPhysics,
+} from "../combat/combatSystem.js";
+import {
   resolveFighterPushboxes,
   stepFighterMovement,
   updateFacingDirections,
 } from "../physics/movement.js";
+import type { CombatEvent } from "../types/combat.js";
 import type { FacingDirection, FighterCoreState } from "../types/fighter.js";
-import type { ArenaInputs } from "../types/input.js";
+import { EMPTY_PLAYER_INPUT, type ArenaInputs } from "../types/input.js";
 import type { ArenaWorldState } from "../types/world.js";
 
 export interface CreateFighterOptions {
@@ -50,6 +57,14 @@ export function createFighterState(options: CreateFighterOptions): FighterCoreSt
     energy: 0,
     maxEnergy: 100,
     isBlocking: false,
+    activeAttack: null,
+    bufferedAttack: null,
+    hitstunFrames: 0,
+    blockstunFrames: 0,
+    specialCooldownFrames: 0,
+    comboCountReceived: 0,
+    lastHitByAttackId: null,
+    previousInput: EMPTY_PLAYER_INPUT,
   };
 }
 
@@ -89,7 +104,27 @@ export function createInitialArenaWorld(
     arena,
     physics,
     fighters: [p1, p2],
+    projectiles: [],
+    events: [],
+    hitstopFrames: 0,
+    nextAttackInstanceId: 1,
+    winnerSlot: null,
   };
+}
+
+function resolveWinnerFromEvents(
+  existingWinner: PlayerSlot | null,
+  events: readonly CombatEvent[],
+): PlayerSlot | null {
+  if (existingWinner !== null) {
+    return existingWinner;
+  }
+  for (const event of events) {
+    if (event.kind === "ko") {
+      return event.winnerSlot;
+    }
+  }
+  return null;
 }
 
 export function stepArenaWorld(
@@ -101,17 +136,66 @@ export function stepArenaWorld(
     return world;
   }
 
-  const [p1, p2] = world.fighters;
+  const nextTick = world.tick + 1;
 
-  const movedP1 = stepFighterMovement(p1, inputs.p1, world.physics, dt);
-  const movedP2 = stepFighterMovement(p2, inputs.p2, world.physics, dt);
+  // During hitstop, freeze world motion while still buffering new player attack presses
+  if (world.hitstopFrames > 0) {
+    const [p1, p2] = world.fighters;
+    return {
+      ...world,
+      tick: nextTick,
+      hitstopFrames: world.hitstopFrames - 1,
+      events: [],
+      fighters: [
+        captureBufferedAttack(p1, inputs.p1, nextTick),
+        captureBufferedAttack(p2, inputs.p2, nextTick),
+      ],
+    };
+  }
+
+  const matchEnded = world.winnerSlot !== null;
+  let nextAttackInstanceId = world.nextAttackInstanceId;
+
+  const p1Timer = advanceFighterCombatTimers(
+    world.fighters[0],
+    inputs.p1,
+    nextTick,
+    nextAttackInstanceId,
+    matchEnded,
+  );
+  nextAttackInstanceId = p1Timer.nextAttackInstanceId;
+
+  const p2Timer = advanceFighterCombatTimers(
+    world.fighters[1],
+    inputs.p2,
+    nextTick,
+    nextAttackInstanceId,
+    matchEnded,
+  );
+  nextAttackInstanceId = p2Timer.nextAttackInstanceId;
+
+  const movedP1 = p1Timer.handledByCombat
+    ? stepNonLocomotionPhysics(p1Timer.fighter, world.physics, dt)
+    : stepFighterMovement(p1Timer.fighter, inputs.p1, world.physics, dt);
+
+  const movedP2 = p2Timer.handledByCombat
+    ? stepNonLocomotionPhysics(p2Timer.fighter, world.physics, dt)
+    : stepFighterMovement(p2Timer.fighter, inputs.p2, world.physics, dt);
 
   const [collidedP1, collidedP2] = resolveFighterPushboxes(movedP1, movedP2, world.arena);
-  const [facedP1, facedP2] = updateFacingDirections(collidedP1, collidedP2);
+
+  const melee = resolveMeleeHits(collidedP1, collidedP2, world.arena);
+  const [facedP1, facedP2] = updateFacingDirections(melee.fighters[0], melee.fighters[1]);
+
+  const winnerSlot = resolveWinnerFromEvents(world.winnerSlot, melee.events);
 
   return {
     ...world,
-    tick: world.tick + 1,
+    tick: nextTick,
     fighters: [facedP1, facedP2],
+    events: melee.events,
+    hitstopFrames: melee.hitstopFrames,
+    nextAttackInstanceId,
+    winnerSlot,
   };
 }

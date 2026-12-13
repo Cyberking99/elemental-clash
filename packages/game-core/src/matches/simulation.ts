@@ -7,6 +7,10 @@ import {
   type PlayerSlot,
 } from "@elemental-clash/shared";
 import {
+  spawnProjectilesForFighters,
+  stepProjectiles,
+} from "../abilities/projectiles.js";
+import {
   advanceFighterCombatTimers,
   captureBufferedAttack,
   resolveMeleeHits,
@@ -184,17 +188,42 @@ export function stepArenaWorld(
 
   const [collidedP1, collidedP2] = resolveFighterPushboxes(movedP1, movedP2, world.arena);
 
-  const melee = resolveMeleeHits(collidedP1, collidedP2, world.arena);
-  const [facedP1, facedP2] = updateFacingDirections(melee.fighters[0], melee.fighters[1]);
+  const spawned = spawnProjectilesForFighters(
+    collidedP1,
+    collidedP2,
+    world.projectiles,
+    nextAttackInstanceId,
+  );
+  nextAttackInstanceId = spawned.nextAttackInstanceId;
 
-  const winnerSlot = resolveWinnerFromEvents(world.winnerSlot, melee.events);
+  const melee = resolveMeleeHits(spawned.fighters[0], spawned.fighters[1], world.arena);
+  const projectileStep = stepProjectiles(
+    spawned.projectiles,
+    melee.fighters[0],
+    melee.fighters[1],
+    world.arena,
+    dt,
+  );
+
+  const allEvents: CombatEvent[] = [
+    ...spawned.events,
+    ...melee.events,
+    ...projectileStep.events,
+  ];
+  const [facedP1, facedP2] = updateFacingDirections(
+    projectileStep.fighters[0],
+    projectileStep.fighters[1],
+  );
+
+  const winnerSlot = resolveWinnerFromEvents(world.winnerSlot, allEvents);
 
   return {
     ...world,
     tick: nextTick,
     fighters: [facedP1, facedP2],
-    events: melee.events,
-    hitstopFrames: melee.hitstopFrames,
+    projectiles: projectileStep.projectiles,
+    events: allEvents,
+    hitstopFrames: Math.max(melee.hitstopFrames, projectileStep.hitstopFrames),
     nextAttackInstanceId,
     winnerSlot,
   };

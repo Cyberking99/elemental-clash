@@ -2,6 +2,8 @@ export * from "./types/combat.js";
 export * from "./types/fighter.js";
 export * from "./types/input.js";
 export * from "./types/world.js";
+export * from "./abilities/elementalSpecials.js";
+export * from "./abilities/projectiles.js";
 export * from "./combat/attacks.js";
 export * from "./combat/hitboxes.js";
 export * from "./combat/combatSystem.js";

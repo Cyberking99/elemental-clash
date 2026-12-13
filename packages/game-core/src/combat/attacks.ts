@@ -1,4 +1,5 @@
 import type { ElementType } from "@elemental-clash/shared";
+import { ELEMENT_SPECIAL_DEFINITIONS } from "../abilities/elementalSpecials.js";
 import type { AttackDefinition, AttackType } from "../types/combat.js";
 
 export const LIGHT_ATTACK_DEF: AttackDefinition = {
@@ -73,15 +74,6 @@ export const DEFAULT_SPECIAL_ATTACK_DEF: AttackDefinition = {
   cancelInto: [],
 };
 
-const ELEMENT_SPECIAL_OVERRIDES: Partial<Record<ElementType, AttackDefinition>> = {};
-
-export function registerElementSpecial(
-  element: ElementType,
-  definition: AttackDefinition,
-): void {
-  ELEMENT_SPECIAL_OVERRIDES[element] = definition;
-}
-
 export function getAttackDefinition(
   element: ElementType,
   type: AttackType,
@@ -92,7 +84,7 @@ export function getAttackDefinition(
     case "heavy":
       return HEAVY_ATTACK_DEF;
     case "special":
-      return ELEMENT_SPECIAL_OVERRIDES[element] ?? DEFAULT_SPECIAL_ATTACK_DEF;
+      return ELEMENT_SPECIAL_DEFINITIONS[element] ?? DEFAULT_SPECIAL_ATTACK_DEF;
     case "ultimate":
       // Ultimate attacks arrive in Milestone 3
       return null;

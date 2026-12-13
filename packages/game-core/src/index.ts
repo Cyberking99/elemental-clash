@@ -10,4 +10,5 @@ export * from "./combat/attacks.js";
 export * from "./combat/hitboxes.js";
 export * from "./combat/combatSystem.js";
 export * from "./physics/movement.js";
+export * from "./matches/roundSystem.js";
 export * from "./matches/simulation.js";

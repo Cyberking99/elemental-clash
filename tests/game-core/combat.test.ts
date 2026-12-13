@@ -273,9 +273,11 @@ describe("game-core combat system", () => {
     expect(koEmitted).toBe(true);
     expect(world.fighters[1].health).toBe(0);
     expect(world.fighters[1].state).toBe("DEFEATED");
-    expect(world.winnerSlot).toBe("p1");
+    expect(world.roundsWon.p1).toBe(1);
+    expect(world.lastRoundWinner).toBe("p1");
+    expect(world.roundPhase).toBe("ROUND_OVER");
 
-    // Defeated fighter cannot start attacks after KO
+    // Defeated fighter cannot start attacks during round-over pause
     const afterKo = stepN(world, 15, {
       p1: EMPTY_PLAYER_INPUT,
       p2: createPlayerInput({ lightAttack: true }),

@@ -113,4 +113,19 @@ export type CombatEvent =
       readonly slot: PlayerSlot;
       readonly element: ElementType;
       readonly attackName: string;
+    }
+  | {
+      readonly kind: "round-start";
+      readonly roundNumber: number;
+    }
+  | {
+      readonly kind: "round-end";
+      readonly roundNumber: number;
+      readonly winner: PlayerSlot | "draw";
+      readonly reason: "ko" | "double-ko" | "time-over";
+    }
+  | {
+      readonly kind: "match-end";
+      readonly winnerSlot: PlayerSlot;
+      readonly score: { readonly p1: number; readonly p2: number };
     };

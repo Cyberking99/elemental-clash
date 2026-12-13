@@ -29,6 +29,12 @@ import type { CombatEvent } from "../types/combat.js";
 import type { FacingDirection, FighterCoreState } from "../types/fighter.js";
 import { EMPTY_PLAYER_INPUT, type ArenaInputs } from "../types/input.js";
 import type { ArenaWorldState } from "../types/world.js";
+import {
+  DEFAULT_ROUND_DURATION_FRAMES,
+  DEFAULT_ROUNDS_TO_WIN,
+  resolveRoundOutcome,
+  ROUND_COUNTDOWN_FRAMES,
+} from "./roundSystem.js";
 
 export interface CreateFighterOptions {
   readonly characterId: CharacterId;
@@ -82,6 +88,9 @@ export interface CreateArenaWorldOptions {
   readonly physics?: FighterPhysicsConfig;
   readonly p1CharacterId?: CharacterId;
   readonly p2CharacterId?: CharacterId;
+  readonly roundsToWin?: number;
+  readonly startInCountdown?: boolean;
+  readonly roundDurationFrames?: number;
 }
 
 export function createInitialArenaWorld(
@@ -91,6 +100,7 @@ export function createInitialArenaWorld(
   const physics = options.physics ?? DEFAULT_FIGHTER_PHYSICS;
   const p1CharacterId = options.p1CharacterId ?? "kael";
   const p2CharacterId = options.p2CharacterId ?? "mira";
+  const startInCountdown = options.startInCountdown ?? false;
 
   const p1 = createFighterState({
     characterId: p1CharacterId,
@@ -117,23 +127,38 @@ export function createInitialArenaWorld(
     events: [],
     hitstopFrames: 0,
     nextAttackInstanceId: 1,
+    roundsToWin: options.roundsToWin ?? DEFAULT_ROUNDS_TO_WIN,
+    roundNumber: 1,
+    roundPhase: startInCountdown ? "COUNTDOWN" : "FIGHTING",
+    roundPhaseFrames: startInCountdown ? ROUND_COUNTDOWN_FRAMES : 0,
+    roundTimeRemainingFrames: options.roundDurationFrames ?? DEFAULT_ROUND_DURATION_FRAMES,
+    roundsWon: { p1: 0, p2: 0 },
+    lastRoundWinner: null,
+    lastRoundEndReason: null,
     winnerSlot: null,
   };
 }
 
-function resolveWinnerFromEvents(
-  existingWinner: PlayerSlot | null,
-  events: readonly CombatEvent[],
-): PlayerSlot | null {
-  if (existingWinner !== null) {
-    return existingWinner;
-  }
-  for (const event of events) {
-    if (event.kind === "ko") {
-      return event.winnerSlot;
-    }
-  }
-  return null;
+function resetFightersForNextRound(world: ArenaWorldState): readonly [FighterCoreState, FighterCoreState] {
+  const [prevP1, prevP2] = world.fighters;
+  return [
+    createFighterState({
+      characterId: prevP1.characterId,
+      slot: "p1",
+      spawnX: world.arena.p1SpawnX,
+      facing: "right",
+      basePhysics: world.physics,
+      initialEnergy: prevP1.energy,
+    }),
+    createFighterState({
+      characterId: prevP2.characterId,
+      slot: "p2",
+      spawnX: world.arena.p2SpawnX,
+      facing: "left",
+      basePhysics: world.physics,
+      initialEnergy: prevP2.energy,
+    }),
+  ];
 }
 
 export function stepArenaWorld(
@@ -162,7 +187,64 @@ export function stepArenaWorld(
     };
   }
 
-  const matchEnded = world.winnerSlot !== null;
+  // Countdown phase: lock fighters at spawn until FIGHT! begins
+  if (world.roundPhase === "COUNTDOWN") {
+    const remaining = Math.max(0, world.roundPhaseFrames - 1);
+    const transitioningToFight = remaining === 0;
+    return {
+      ...world,
+      tick: nextTick,
+      roundPhase: transitioningToFight ? "FIGHTING" : "COUNTDOWN",
+      roundPhaseFrames: remaining,
+      events: transitioningToFight ? [{ kind: "round-start", roundNumber: world.roundNumber }] : [],
+      fighters: [
+        { ...world.fighters[0], previousInput: inputs.p1 },
+        { ...world.fighters[1], previousInput: inputs.p2 },
+      ],
+    };
+  }
+
+  // Round-over pause: let physics settle briefly, then start the next round automatically
+  if (world.roundPhase === "ROUND_OVER") {
+    const remaining = Math.max(0, world.roundPhaseFrames - 1);
+    if (remaining === 0) {
+      return {
+        ...world,
+        tick: nextTick,
+        roundNumber: world.roundNumber + 1,
+        roundPhase: "COUNTDOWN",
+        roundPhaseFrames: ROUND_COUNTDOWN_FRAMES,
+        roundTimeRemainingFrames: DEFAULT_ROUND_DURATION_FRAMES,
+        fighters: resetFightersForNextRound(world),
+        projectiles: [],
+        events: [],
+        hitstopFrames: 0,
+        lastRoundWinner: null,
+        lastRoundEndReason: null,
+      };
+    }
+
+    const p1Physics = getFighterPhysicsForCharacter(world.fighters[0].characterId, world.physics);
+    const p2Physics = getFighterPhysicsForCharacter(world.fighters[1].characterId, world.physics);
+    const settledP1 = stepNonLocomotionPhysics(world.fighters[0], p1Physics, dt);
+    const settledP2 = stepNonLocomotionPhysics(world.fighters[1], p2Physics, dt);
+    const [collidedP1, collidedP2] = resolveFighterPushboxes(settledP1, settledP2, world.arena);
+
+    return {
+      ...world,
+      tick: nextTick,
+      roundPhaseFrames: remaining,
+      fighters: [
+        { ...collidedP1, previousInput: inputs.p1 },
+        { ...collidedP2, previousInput: inputs.p2 },
+      ],
+      projectiles: [],
+      events: [],
+    };
+  }
+
+  // Match over: settle fighters gently on floor, no new attacks
+  const matchEnded = world.roundPhase === "MATCH_OVER" || world.winnerSlot !== null;
   let nextAttackInstanceId = world.nextAttackInstanceId;
 
   const p1Timer = advanceFighterCombatTimers(
@@ -202,15 +284,25 @@ export function stepArenaWorld(
   const p1Physics = getFighterPhysicsForCharacter(p1Timer.fighter.characterId, world.physics);
   const p2Physics = getFighterPhysicsForCharacter(p2Timer.fighter.characterId, world.physics);
 
-  const movedP1 = p1Timer.handledByCombat
+  const movedP1 = p1Timer.handledByCombat || matchEnded
     ? stepNonLocomotionPhysics(p1Timer.fighter, p1Physics, dt)
     : stepFighterMovement(p1Timer.fighter, inputs.p1, p1Physics, dt);
 
-  const movedP2 = p2Timer.handledByCombat
+  const movedP2 = p2Timer.handledByCombat || matchEnded
     ? stepNonLocomotionPhysics(p2Timer.fighter, p2Physics, dt)
     : stepFighterMovement(p2Timer.fighter, inputs.p2, p2Physics, dt);
 
   const [collidedP1, collidedP2] = resolveFighterPushboxes(movedP1, movedP2, world.arena);
+
+  if (matchEnded) {
+    return {
+      ...world,
+      tick: nextTick,
+      fighters: [collidedP1, collidedP2],
+      projectiles: [],
+      events: [],
+    };
+  }
 
   const spawned = spawnProjectilesForFighters(
     collidedP1,
@@ -229,27 +321,38 @@ export function stepArenaWorld(
     dt,
   );
 
-  const allEvents: CombatEvent[] = [
-    ...activationEvents,
-    ...spawned.events,
-    ...melee.events,
-    ...projectileStep.events,
-  ];
   const [facedP1, facedP2] = updateFacingDirections(
     projectileStep.fighters[0],
     projectileStep.fighters[1],
   );
 
-  const winnerSlot = resolveWinnerFromEvents(world.winnerSlot, allEvents);
+  const nextRoundTime = Math.max(0, world.roundTimeRemainingFrames - 1);
+  const roundResolution = resolveRoundOutcome(world, facedP1, facedP2, nextRoundTime === 0);
+
+  const allEvents: CombatEvent[] = [
+    ...activationEvents,
+    ...spawned.events,
+    ...melee.events,
+    ...projectileStep.events,
+    ...(roundResolution ? roundResolution.events : []),
+  ];
 
   return {
     ...world,
     tick: nextTick,
     fighters: [facedP1, facedP2],
-    projectiles: projectileStep.projectiles,
+    projectiles: roundResolution ? [] : projectileStep.projectiles,
     events: allEvents,
     hitstopFrames: Math.max(melee.hitstopFrames, projectileStep.hitstopFrames),
     nextAttackInstanceId,
-    winnerSlot,
+    roundTimeRemainingFrames: nextRoundTime,
+    roundsWon: roundResolution ? roundResolution.roundsWon : world.roundsWon,
+    roundPhase: roundResolution ? roundResolution.roundPhase : world.roundPhase,
+    roundPhaseFrames: roundResolution ? roundResolution.roundPhaseFrames : world.roundPhaseFrames,
+    lastRoundWinner: roundResolution ? roundResolution.lastRoundWinner : world.lastRoundWinner,
+    lastRoundEndReason: roundResolution
+      ? roundResolution.lastRoundEndReason
+      : world.lastRoundEndReason,
+    winnerSlot: roundResolution ? roundResolution.winnerSlot : world.winnerSlot,
   };
 }

@@ -4,8 +4,8 @@ import type { FighterCoreState } from "../types/fighter.js";
 import type { ArenaWorldState, RoundPhase, RoundScore } from "../types/world.js";
 
 export const DEFAULT_ROUNDS_TO_WIN = 2;
-export const ROUND_COUNTDOWN_FRAMES = 96; // ~1.6s countdown
-export const ROUND_OVER_PAUSE_FRAMES = 110; // ~1.8s between rounds
+export const ROUND_COUNTDOWN_FRAMES = 120; // 2.0s countdown so Round 1 & Fight callouts breathe cleanly
+export const ROUND_OVER_PAUSE_FRAMES = 140; // ~2.3s between rounds for winner banner & announcement
 export const DEFAULT_ROUND_DURATION_FRAMES = 99 * FIXED_FPS;
 
 export function getRoundTimerSeconds(world: ArenaWorldState): number {

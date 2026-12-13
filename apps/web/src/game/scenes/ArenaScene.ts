@@ -11,7 +11,7 @@ import { InputSystem } from "../systems/InputSystem.js";
 import { SimulationLoop } from "../systems/SimulationLoop.js";
 import { useAppStore } from "../../app/store.js";
 
-const RESULTS_TRANSITION_DELAY_MS = 1850;
+const RESULTS_TRANSITION_DELAY_MS = 2550;
 
 export class ArenaScene extends Phaser.Scene {
   private inputSystem: InputSystem | null = null;
@@ -221,8 +221,9 @@ export class ArenaScene extends Phaser.Scene {
   private updateDynamicAudioCues(world: ArenaWorldState): void {
     if (!this.audioSystem) return;
 
-    // 1. Countdown ticks & Round Announcer ("Round 1!" / "Final Round!")
+    // 1. Countdown ticks, BGM ducking & Round Name Announcer ("Round 1!" / "Final round!")
     if (world.roundPhase === "COUNTDOWN") {
+      this.audioSystem.setMusicDucked(true);
       if (world.roundNumber !== this.announcedRoundNum) {
         this.announcedRoundNum = world.roundNumber;
         const isFinalRound =
@@ -237,25 +238,38 @@ export class ArenaScene extends Phaser.Scene {
       }
     } else {
       this.lastCountdownSec = 0;
+      if (world.roundPhase === "FIGHTING" && !this.paused) {
+        this.audioSystem.setMusicDucked(false);
+      }
     }
 
-    // 2. Round / Match End Announcer ("Knockout!", "Perfect! Kael wins!")
+    // 2. Round Winner & Match Winner Announcer ("Mira wins Round 1!", "Mira wins the match!")
     if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
+      this.audioSystem.setMusicDucked(true);
       const endKey = `${world.roundNumber}-${world.roundPhase}`;
       if (endKey !== this.announcedEndKey) {
         this.announcedEndKey = endKey;
-        if (world.roundPhase === "MATCH_OVER" && world.winnerSlot) {
-          const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
+        const isMatchOver = world.roundPhase === "MATCH_OVER";
+        const winnerSlot =
+          world.winnerSlot ?? (world.lastRoundWinner !== "draw" ? world.lastRoundWinner : null);
+
+        if (winnerSlot) {
+          const winner = world.fighters[winnerSlot === "p1" ? 0 : 1];
           const isPerfect = winner.health === winner.maxHealth;
-          this.audioSystem.announce(
-            isPerfect ? `Perfect! ${winner.name} wins!` : `${winner.name} wins!`,
-          );
+          const prefix =
+            world.lastRoundEndReason === "time-over"
+              ? "Time over!"
+              : isPerfect
+                ? "Perfect!"
+                : "Knockout!";
+          const outcome = isMatchOver
+            ? `${winner.name} wins the match!`
+            : `${winner.name} wins Round ${world.roundNumber}!`;
+          this.audioSystem.announce(`${prefix} ${outcome}`);
         } else if (world.lastRoundEndReason === "time-over") {
-          this.audioSystem.announce("Time over!");
-        } else if (world.lastRoundEndReason === "double-ko") {
-          this.audioSystem.announce("Double knockout!");
+          this.audioSystem.announce("Time over! Round draw!");
         } else {
-          this.audioSystem.announce("Knockout!");
+          this.audioSystem.announce("Double knockout! Round draw!");
         }
       }
     }

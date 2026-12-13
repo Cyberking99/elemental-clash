@@ -367,27 +367,32 @@ export class HUDSystem {
       accentColor = isFinalRound ? 0xf97316 : 0xfbbf24;
       alpha = 1;
     } else if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
-      headline =
-        world.lastRoundEndReason === "time-over"
-          ? "TIME OVER!"
-          : world.lastRoundEndReason === "double-ko"
-            ? "DOUBLE K.O.!"
-            : world.roundPhase === "MATCH_OVER"
-              ? "FINISH!"
+      if (world.roundPhase === "MATCH_OVER" && world.winnerSlot) {
+        const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
+        const isPerfect = winner.health === winner.maxHealth;
+        headline = `${winner.name.toUpperCase()} WINS!`;
+        subline = isPerfect
+          ? `★ PERFECT VICTORY · ${world.roundsWon.p1}–${world.roundsWon.p2} ★`
+          : `MATCH VICTORY · ${world.roundsWon.p1}–${world.roundsWon.p2}`;
+        accentColor = ELEMENT_HUD_THEMES[winner.element].barColor;
+      } else {
+        headline =
+          world.lastRoundEndReason === "time-over"
+            ? "TIME OVER!"
+            : world.lastRoundEndReason === "double-ko"
+              ? "DOUBLE K.O.!"
               : "K.O.!";
 
-      if (world.lastRoundWinner === "draw") {
-        subline = "ROUND DRAW";
-        accentColor = 0x94a3b8;
-      } else {
-        const winner = world.fighters[world.lastRoundWinner === "p1" ? 0 : 1];
-        const isPerfect = winner.health === winner.maxHealth;
-        const winPhrase =
-          world.roundPhase === "MATCH_OVER"
-            ? `${winner.name.toUpperCase()} WINS THE MATCH!`
-            : `${winner.name.toUpperCase()} TAKES ROUND ${world.roundNumber}`;
-        subline = isPerfect ? `★ PERFECT! · ${winPhrase} ★` : winPhrase;
-        accentColor = ELEMENT_HUD_THEMES[winner.element].barColor;
+        if (world.lastRoundWinner === "draw") {
+          subline = `ROUND ${world.roundNumber} DRAW`;
+          accentColor = 0x94a3b8;
+        } else {
+          const winner = world.fighters[world.lastRoundWinner === "p1" ? 0 : 1];
+          const isPerfect = winner.health === winner.maxHealth;
+          const winPhrase = `${winner.name.toUpperCase()} WINS ROUND ${world.roundNumber}`;
+          subline = isPerfect ? `★ PERFECT! · ${winPhrase} ★` : winPhrase;
+          accentColor = ELEMENT_HUD_THEMES[winner.element].barColor;
+        }
       }
       headlineColor = "#fde047";
       alpha = 1;

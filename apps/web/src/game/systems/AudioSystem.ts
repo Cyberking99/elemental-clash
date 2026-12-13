@@ -91,6 +91,9 @@ export class AudioSystem {
   private musicDucked = false;
   private activeMusicKey: AudioClipKey | null = null;
   private activeMusicSource: AudioBufferSourceNode | null = null;
+  private speechTimer: ReturnType<typeof setTimeout> | null = null;
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private voicesHandler: (() => void) | null = null;
 
   constructor(initialSettings: AudioSettings = { muted: false, volume: 0.7 }) {
     this.settings = {
@@ -98,6 +101,13 @@ export class AudioSystem {
       volume: Math.max(0, Math.min(1, initialSettings.volume)),
     };
     if (typeof window !== "undefined") {
+      if (window.speechSynthesis) {
+        this.cachedVoices = window.speechSynthesis.getVoices();
+        this.voicesHandler = () => {
+          this.cachedVoices = window.speechSynthesis.getVoices();
+        };
+        window.speechSynthesis.addEventListener?.("voiceschanged", this.voicesHandler);
+      }
       this.unlockBound = () => {
         const ctx = this.ensureContext();
         if (ctx) {
@@ -234,26 +244,49 @@ export class AudioSystem {
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
 
-    try {
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(phrase);
-      utterance.pitch = 0.68;
-      utterance.rate = 0.94;
-      utterance.volume = Math.min(1, Math.max(0.25, this.settings.volume));
+    if (this.speechTimer !== null) {
+      clearTimeout(this.speechTimer);
+      this.speechTimer = null;
+    }
 
-      const voices = synth.getVoices();
-      const preferred =
-        voices.find(
-          (v) =>
-            v.lang.startsWith("en") &&
-            /daniel|david|george|male|uk english male|guy/i.test(v.name),
-        ) ?? voices.find((v) => v.lang.startsWith("en"));
-      if (preferred) {
-        utterance.voice = preferred;
+    const speakNow = () => {
+      try {
+        if (this.isSilent()) return;
+        const utterance = new SpeechSynthesisUtterance(phrase);
+        utterance.lang = "en-US";
+        utterance.pitch = 0.85;
+        utterance.rate = 0.94;
+        utterance.volume = Math.min(1, Math.max(0.45, this.settings.volume));
+
+        const voices = this.cachedVoices.length > 0 ? this.cachedVoices : synth.getVoices();
+        const preferred =
+          voices.find(
+            (v) =>
+              v.lang.startsWith("en") &&
+              /daniel|david|george|male|uk english male|guy/i.test(v.name),
+          ) ?? voices.find((v) => v.lang.startsWith("en"));
+        if (preferred) {
+          utterance.voice = preferred;
+        }
+        synth.speak(utterance);
+      } catch {
+        // Safe fallback when speech synthesis is unavailable/blocked
       }
-      synth.speak(utterance);
+    };
+
+    try {
+      // Work around Chromium bug where synchronous cancel() + speak() drops the utterance
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        this.speechTimer = setTimeout(() => {
+          this.speechTimer = null;
+          speakNow();
+        }, 45);
+      } else {
+        speakNow();
+      }
     } catch {
-      // Safe fallback when speech synthesis is unavailable/blocked
+      // Ignore
     }
   }
 
@@ -397,10 +430,16 @@ export class AudioSystem {
   destroy(): void {
     this.stopMusic();
     this.cancelSpeech();
-    if (typeof window !== "undefined" && this.unlockBound) {
-      window.removeEventListener("pointerdown", this.unlockBound);
-      window.removeEventListener("keydown", this.unlockBound);
-      this.unlockBound = null;
+    if (typeof window !== "undefined") {
+      if (this.voicesHandler && window.speechSynthesis?.removeEventListener) {
+        window.speechSynthesis.removeEventListener("voiceschanged", this.voicesHandler);
+        this.voicesHandler = null;
+      }
+      if (this.unlockBound) {
+        window.removeEventListener("pointerdown", this.unlockBound);
+        window.removeEventListener("keydown", this.unlockBound);
+        this.unlockBound = null;
+      }
     }
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
@@ -416,6 +455,10 @@ export class AudioSystem {
   }
 
   private cancelSpeech(): void {
+    if (this.speechTimer !== null) {
+      clearTimeout(this.speechTimer);
+      this.speechTimer = null;
+    }
     if (typeof window === "undefined") return;
     try {
       window.speechSynthesis?.cancel();

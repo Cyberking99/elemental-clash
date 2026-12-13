@@ -28,8 +28,24 @@ describe("AudioSystem graceful degradation and settings", () => {
           impactY: 120,
         },
         { kind: "ko", winnerSlot: "p1", defeatedSlot: "p2" },
+        { kind: "match-end", winnerSlot: "p1", score: { p1: 2, p2: 0 } },
       ]),
     ).not.toThrow();
+
+    // Music sequencer & dynamic SFX cues degrade cleanly headless
+    audio.startMusic("menu");
+    expect(audio.getMusicMode()).toBe("menu");
+    audio.startMusic("battle");
+    audio.setBattleIntensity(true);
+    expect(audio.getMusicMode()).toBe("battle");
+    expect(() => {
+      audio.playSwing(true);
+      audio.playCountdownTick(false);
+      audio.playComboAccent(3);
+      audio.playVictoryFanfare();
+    }).not.toThrow();
+    audio.stopMusic();
+    expect(audio.getMusicMode()).toBe("none");
 
     audio.destroy();
   });

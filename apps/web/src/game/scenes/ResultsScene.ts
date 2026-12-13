@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH, type ElementType } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
+import { getSharedAudio } from "../systems/AudioSystem.js";
 
 const ELEMENT_GLOW: Record<ElementType, number> = {
   fire: 0xf97316,
@@ -14,6 +15,7 @@ export class ResultsScene extends Phaser.Scene {
   private unsubscribeStart: (() => void) | null = null;
   private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeMenu: (() => void) | null = null;
+  private unsubscribeAudio: (() => void) | null = null;
   private onKeyDown: ((event: KeyboardEvent) => void) | null = null;
 
   constructor() {
@@ -21,38 +23,61 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(): void {
-    const summary = useAppStore.getState().matchSummary;
+    const { matchSummary: summary, audioMuted, audioVolume } = useAppStore.getState();
+    const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
+    audio.startMusic("victory");
+
     const glow = summary ? ELEMENT_GLOW[summary.winnerElement] : 0xf59e0b;
 
-    const bg = this.add.graphics();
-    bg.fillGradientStyle(0x070b14, 0x090f20, 0x111827, 0x090d1a, 1);
-    bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    if (this.textures.exists("arena-sanctuary-bg")) {
+      this.add
+        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, "arena-sanctuary-bg")
+        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT)
+        .setTint(0x94a3b8);
+      const scrim = this.add.graphics();
+      scrim.fillGradientStyle(0x020617, 0x020617, 0x070b14, 0x020617, 0.78, 0.78, 0.72, 0.84);
+      scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    } else {
+      const bg = this.add.graphics();
+      bg.fillGradientStyle(0x070b14, 0x090f20, 0x111827, 0x090d1a, 1);
+      bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    }
 
-    bg.fillStyle(glow, 0.14);
-    bg.fillCircle(GAME_DESIGN_WIDTH / 2, 460, 340);
-    bg.lineStyle(2, glow, 0.35);
-    bg.strokeCircle(GAME_DESIGN_WIDTH / 2, 460, 380);
+    const halo = this.add.graphics();
+    halo.fillStyle(glow, 0.14);
+    halo.fillCircle(GAME_DESIGN_WIDTH / 2, 460, 340);
+    halo.lineStyle(2, glow, 0.35);
+    halo.strokeCircle(GAME_DESIGN_WIDTH / 2, 460, 380);
 
     gameBridge.emit("scene-changed", { scene: "ResultsScene" });
 
+    this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
+      audio.setSettings(settings);
+    });
+
     this.unsubscribeStart = gameBridge.on("start-local-match", () => {
+      audio.playUiSelect();
       this.scene.start("ArenaScene");
     });
 
     this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
+      audio.playUiSelect();
       this.scene.start("CharacterSelectScene");
     });
 
     this.unsubscribeMenu = gameBridge.on("return-to-menu", () => {
+      audio.playUiSelect();
       this.scene.start("MenuScene");
     });
 
     this.onKeyDown = (event: KeyboardEvent) => {
       if (event.code === "KeyR" || event.code === "Enter") {
         event.preventDefault();
+        audio.playUiSelect();
         this.scene.start("ArenaScene");
       } else if (event.code === "Escape") {
         event.preventDefault();
+        audio.playUiSelect();
         this.scene.start("MenuScene");
       }
     };
@@ -74,6 +99,10 @@ export class ResultsScene extends Phaser.Scene {
     if (this.unsubscribeMenu) {
       this.unsubscribeMenu();
       this.unsubscribeMenu = null;
+    }
+    if (this.unsubscribeAudio) {
+      this.unsubscribeAudio();
+      this.unsubscribeAudio = null;
     }
     if (this.onKeyDown) {
       window.removeEventListener("keydown", this.onKeyDown);

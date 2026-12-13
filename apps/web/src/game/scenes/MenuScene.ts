@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
+import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
+import { getSharedAudio } from "../systems/AudioSystem.js";
 
 interface AmbientOrb {
   shape: Phaser.GameObjects.Arc;
@@ -13,6 +15,7 @@ interface AmbientOrb {
 export class MenuScene extends Phaser.Scene {
   private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeStart: (() => void) | null = null;
+  private unsubscribeAudio: (() => void) | null = null;
   private onKeyDown: ((event: KeyboardEvent) => void) | null = null;
   private orbs: AmbientOrb[] = [];
 
@@ -21,23 +24,34 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    const { audioMuted, audioVolume } = useAppStore.getState();
+    const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
+    audio.startMusic("menu");
+
     this.orbs = [];
     this.drawBackdrop();
     this.createAmbientOrbs();
 
     gameBridge.emit("scene-changed", { scene: "MenuScene" });
 
+    this.unsubscribeAudio = gameBridge.on("audio-settings-changed", (settings) => {
+      audio.setSettings(settings);
+    });
+
     this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
+      audio.playUiSelect();
       this.scene.start("CharacterSelectScene");
     });
 
     this.unsubscribeStart = gameBridge.on("start-local-match", () => {
+      audio.playUiSelect();
       this.scene.start("ArenaScene");
     });
 
     this.onKeyDown = (event: KeyboardEvent) => {
       if (event.code === "Enter") {
         event.preventDefault();
+        audio.playUiSelect();
         this.scene.start("CharacterSelectScene");
       }
     };
@@ -59,6 +73,18 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private drawBackdrop(): void {
+    if (this.textures.exists("arena-sanctuary-bg")) {
+      this.add
+        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, "arena-sanctuary-bg")
+        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT)
+        .setTint(0xcbd5e1);
+
+      const scrim = this.add.graphics();
+      scrim.fillGradientStyle(0x020617, 0x020617, 0x090d1a, 0x020617, 0.66, 0.66, 0.56, 0.72);
+      scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      return;
+    }
+
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x090d1a, 0x0b1224, 0x1e1326, 0x0f172a, 1);
     bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
@@ -120,6 +146,10 @@ export class MenuScene extends Phaser.Scene {
     if (this.unsubscribeStart) {
       this.unsubscribeStart();
       this.unsubscribeStart = null;
+    }
+    if (this.unsubscribeAudio) {
+      this.unsubscribeAudio();
+      this.unsubscribeAudio = null;
     }
     if (this.onKeyDown) {
       window.removeEventListener("keydown", this.onKeyDown);

@@ -1,8 +1,9 @@
 import Phaser from "phaser";
+import type { ArenaWorldState } from "@elemental-clash/game-core";
 import { gameBridge } from "../bridge.js";
 import { PlaceholderFighterView } from "../entities/PlaceholderFighterView.js";
 import { ArenaRenderer } from "../rendering/ArenaRenderer.js";
-import { AudioSystem } from "../systems/AudioSystem.js";
+import { getSharedAudio, type AudioSystem } from "../systems/AudioSystem.js";
 import { CameraSystem } from "../systems/CameraSystem.js";
 import { EffectsSystem } from "../systems/EffectsSystem.js";
 import { HUDSystem } from "../systems/HUDSystem.js";
@@ -31,6 +32,9 @@ export class ArenaScene extends Phaser.Scene {
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private announcedMatchEnd = false;
   private resultsCountdownMs: number | null = null;
+  private prevFighterStates: [string, string] = ["IDLE", "IDLE"];
+  private prevGrounded: [boolean, boolean] = [true, true];
+  private lastCountdownSec = 0;
 
   constructor() {
     super({ key: "ArenaScene" });
@@ -69,7 +73,12 @@ export class ArenaScene extends Phaser.Scene {
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);
-    this.audioSystem = new AudioSystem({ muted: audioMuted, volume: audioVolume });
+    this.audioSystem = getSharedAudio({ muted: audioMuted, volume: audioVolume });
+    this.audioSystem.setBattleIntensity(false);
+    this.audioSystem.startMusic("battle");
+    this.prevFighterStates = ["IDLE", "IDLE"];
+    this.prevGrounded = [true, true];
+    this.lastCountdownSec = 0;
 
     const [p1, p2] = initialWorld.fighters;
     this.fighterViews = [
@@ -148,6 +157,7 @@ export class ArenaScene extends Phaser.Scene {
     this.cameraSystem.updateFraming(world, delta);
     this.cameraSystem.handleCombatEvents(events);
     this.audioSystem?.handleCombatEvents(events);
+    this.updateDynamicAudioCues(world);
 
     if (!this.announcedMatchEnd && world.roundPhase === "MATCH_OVER" && world.winnerSlot !== null) {
       this.announcedMatchEnd = true;
@@ -173,6 +183,43 @@ export class ArenaScene extends Phaser.Scene {
         this.scene.start("ResultsScene");
       }
     }
+  }
+
+  private updateDynamicAudioCues(world: ArenaWorldState): void {
+    if (!this.audioSystem) return;
+
+    // 1. Countdown ticks ("3 — 2 — 1")
+    if (world.roundPhase === "COUNTDOWN") {
+      const countdownSec = Math.ceil(world.roundPhaseFrames / 60);
+      if (countdownSec > 0 && countdownSec !== this.lastCountdownSec) {
+        this.lastCountdownSec = countdownSec;
+        this.audioSystem.playCountdownTick(false);
+      }
+    } else {
+      this.lastCountdownSec = 0;
+    }
+
+    // 2. Swing whooshes & jump takeoff cues on state transitions
+    for (let i = 0; i < 2; i += 1) {
+      const fighter = world.fighters[i]!;
+      if (this.prevGrounded[i] && !fighter.grounded) {
+        this.audioSystem.playJump();
+      }
+      if (
+        this.prevFighterStates[i] !== fighter.state &&
+        (fighter.state === "ATTACKING" || fighter.state === "SPECIAL_ATTACK")
+      ) {
+        const atkType = fighter.activeAttack?.definition.type;
+        this.audioSystem.playSwing(atkType === "heavy" || atkType === "special");
+      }
+      this.prevFighterStates[i] = fighter.state;
+      this.prevGrounded[i] = fighter.grounded;
+    }
+
+    // 3. Dynamic battle BGM climax escalation on Final Round or low HP (<30%)
+    const lowHp = world.fighters.some((f) => f.health > 0 && f.health / f.maxHealth <= 0.3);
+    const isFinalRound = world.roundNumber >= world.roundsToWin * 2 - 1;
+    this.audioSystem.setBattleIntensity(isFinalRound || lowHp);
   }
 
   private resetArena(): void {
@@ -228,10 +275,7 @@ export class ArenaScene extends Phaser.Scene {
       this.arenaRenderer.destroy();
       this.arenaRenderer = null;
     }
-    if (this.audioSystem) {
-      this.audioSystem.destroy();
-      this.audioSystem = null;
-    }
+    this.audioSystem = null;
     if (this.unsubscribeAudio) {
       this.unsubscribeAudio();
       this.unsubscribeAudio = null;

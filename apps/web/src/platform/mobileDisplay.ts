@@ -14,12 +14,17 @@ interface FullscreenDocument extends Document {
   webkitExitFullscreen?: () => Promise<void> | void;
 }
 
+/**
+ * Returns true only for primary touch devices (phones/tablets where the primary
+ * pointer is coarse and no fine mouse/trackpad pointer is primary).
+ * Prevents touchscreen laptops/PCs with maxTouchPoints > 0 from being treated as phones.
+ */
 export function isTouchMobileDevice(): boolean {
   if (typeof window === "undefined") return false;
   const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
-  const touchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints > 0 : false;
-  const narrowScreen = Math.min(window.screen?.width ?? window.innerWidth, window.screen?.height ?? window.innerHeight) <= 1024;
-  return (coarse || touchPoints) && narrowScreen;
+  const fine = window.matchMedia?.("(pointer: fine)")?.matches ?? false;
+  const hover = window.matchMedia?.("(hover: hover)")?.matches ?? false;
+  return coarse && !fine && !hover;
 }
 
 export function isFullscreenActive(): boolean {

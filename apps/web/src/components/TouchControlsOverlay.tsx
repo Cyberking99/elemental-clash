@@ -7,13 +7,13 @@ import {
 import type { InputActionName } from "@elemental-clash/shared";
 import { useAppStore } from "../app/store.js";
 import { resolveDpadActions, virtualInput } from "../game/systems/VirtualInputState.js";
-import { requestMobileFullscreenLandscape } from "../platform/mobileDisplay.js";
+import {
+  isTouchMobileDevice,
+  requestMobileFullscreenLandscape,
+} from "../platform/mobileDisplay.js";
 
 function detectInitialTouchDevice(): boolean {
-  if (typeof window === "undefined") return false;
-  const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
-  const touchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints > 0 : false;
-  return coarse || touchPoints;
+  return isTouchMobileDevice();
 }
 
 interface ActionButtonSpec {
@@ -98,7 +98,7 @@ export function TouchControlsOverlay() {
     !settingsOpen &&
     (touchControlsMode === "on" || (touchControlsMode === "auto" && detectedTouch));
 
-  // Auto-enable on first real touch gesture for hybrid touch devices
+  // Auto-enable on touch tap; auto-hide again on keyboard press for hybrid touchscreen laptops
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onTouchPointer = (event: PointerEvent) => {
@@ -106,14 +106,21 @@ export function TouchControlsOverlay() {
         setDetectedTouch(true);
       }
     };
+    const onKeyboardUse = (event: KeyboardEvent) => {
+      if (!isTouchMobileDevice() && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        setDetectedTouch(false);
+      }
+    };
     const onResize = () => {
       setIsPortrait(window.innerHeight > window.innerWidth);
     };
     window.addEventListener("pointerdown", onTouchPointer, { passive: true });
+    window.addEventListener("keydown", onKeyboardUse, { passive: true });
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
     return () => {
       window.removeEventListener("pointerdown", onTouchPointer);
+      window.removeEventListener("keydown", onKeyboardUse);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
     };

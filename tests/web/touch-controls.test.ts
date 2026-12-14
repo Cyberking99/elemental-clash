@@ -5,7 +5,10 @@ import {
   resolveDpadActions,
   VirtualInputState,
 } from "../../apps/web/src/game/systems/VirtualInputState.js";
-import { requestMobileFullscreenLandscape } from "../../apps/web/src/platform/mobileDisplay.js";
+import {
+  isTouchMobileDevice,
+  requestMobileFullscreenLandscape,
+} from "../../apps/web/src/platform/mobileDisplay.js";
 
 describe("VirtualInputState multi-touch pointer tracking", () => {
   it("tracks independent pointers simultaneously without clobbering on release", () => {
@@ -89,6 +92,24 @@ describe("requestMobileFullscreenLandscape helper", () => {
     expect(requestFullscreen).toHaveBeenCalledWith({ navigationUI: "hide" });
     expect(lock).toHaveBeenCalledWith("landscape");
     expect(result).toEqual({ fullscreen: true, landscapeLocked: true });
+  });
+
+  it("treats phones/tablets as touch mobile devices but not touchscreen laptops with fine mouse pointers", () => {
+    // Touchscreen laptop: fine pointer + hover + maxTouchPoints=10 -> NOT mobile touch-only
+    vi.stubGlobal("window", {
+      matchMedia: (q: string) => ({
+        matches: q === "(pointer: fine)" || q === "(hover: hover)",
+      }),
+    });
+    expect(isTouchMobileDevice()).toBe(false);
+
+    // Phone/tablet: coarse primary pointer, no fine pointer or hover -> mobile touch device
+    vi.stubGlobal("window", {
+      matchMedia: (q: string) => ({
+        matches: q === "(pointer: coarse)",
+      }),
+    });
+    expect(isTouchMobileDevice()).toBe(true);
   });
 
   it("degrades safely when fullscreen or orientation lock is rejected or unsupported", async () => {

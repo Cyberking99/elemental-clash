@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_KEY_BINDINGS } from "@elemental-clash/shared";
 import { InputSystem } from "../../apps/web/src/game/systems/InputSystem.js";
 import {
   resolveDpadActions,
   VirtualInputState,
 } from "../../apps/web/src/game/systems/VirtualInputState.js";
+import { requestMobileFullscreenLandscape } from "../../apps/web/src/platform/mobileDisplay.js";
 
 describe("VirtualInputState multi-touch pointer tracking", () => {
   it("tracks independent pointers simultaneously without clobbering on release", () => {
@@ -67,5 +68,39 @@ describe("resolveDpadActions thumb vector mapping", () => {
     expect(resolveDpadActions(0, 60, 80)).toEqual(["crouch"]);
     expect(resolveDpadActions(55, -55, 80)).toEqual(["right", "jump"]);
     expect(resolveDpadActions(-55, -55, 80)).toEqual(["left", "jump"]);
+  });
+});
+
+describe("requestMobileFullscreenLandscape helper", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("requests fullscreen with hidden navigationUI and locks landscape orientation", async () => {
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    const lock = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("window", { screen: { orientation: { lock } } });
+    vi.stubGlobal("document", {
+      fullscreenElement: null,
+      documentElement: { requestFullscreen },
+    });
+
+    const result = await requestMobileFullscreenLandscape();
+    expect(requestFullscreen).toHaveBeenCalledWith({ navigationUI: "hide" });
+    expect(lock).toHaveBeenCalledWith("landscape");
+    expect(result).toEqual({ fullscreen: true, landscapeLocked: true });
+  });
+
+  it("degrades safely when fullscreen or orientation lock is rejected or unsupported", async () => {
+    vi.stubGlobal("window", { screen: {} });
+    vi.stubGlobal("document", {
+      fullscreenElement: null,
+      documentElement: {
+        requestFullscreen: vi.fn().mockRejectedValue(new Error("NotAllowedError")),
+      },
+    });
+
+    const result = await requestMobileFullscreenLandscape();
+    expect(result).toEqual({ fullscreen: false, landscapeLocked: false });
   });
 });

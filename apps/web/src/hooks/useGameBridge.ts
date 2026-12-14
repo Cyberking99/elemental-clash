@@ -8,6 +8,11 @@ import {
   signalOpenGameReady,
   submitMatchResultScore,
 } from "../platform/opengame.js";
+import {
+  isFullscreenActive,
+  isTouchMobileDevice,
+  requestMobileFullscreenLandscape,
+} from "../platform/mobileDisplay.js";
 
 export function useGameBridge(): void {
   const setActiveScene = useAppStore((state) => state.setActiveScene);
@@ -20,6 +25,22 @@ export function useGameBridge(): void {
 
   useEffect(() => {
     let inviteConsumed = false;
+    let pendingAutoMobileFullscreen = isTouchMobileDevice();
+
+    const onFirstMobileGesture = () => {
+      if (!pendingAutoMobileFullscreen) return;
+      if (isFullscreenActive()) {
+        pendingAutoMobileFullscreen = false;
+        return;
+      }
+      pendingAutoMobileFullscreen = false;
+      void requestMobileFullscreenLandscape();
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("touchend", onFirstMobileGesture, { capture: true, passive: true });
+      window.addEventListener("click", onFirstMobileGesture, { capture: true });
+    }
 
     const routeToInvite = (rawCode: string) => {
       if (inviteConsumed || !isValidRoomCode(rawCode)) return;
@@ -55,6 +76,9 @@ export function useGameBridge(): void {
 
     const offScene = gameBridge.on("scene-changed", ({ scene }) => {
       setActiveScene(scene);
+      if (scene === "ArenaScene" && isTouchMobileDevice() && !isFullscreenActive()) {
+        pendingAutoMobileFullscreen = true;
+      }
       if (scene === "MenuScene") {
         signalOpenGameReady();
         const ogCode = getOpenGameInviteCode();
@@ -97,6 +121,10 @@ export function useGameBridge(): void {
     });
 
     return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("touchend", onFirstMobileGesture, { capture: true });
+        window.removeEventListener("click", onFirstMobileGesture, { capture: true });
+      }
       offPlatform();
       offScene();
       offMatchEnded();

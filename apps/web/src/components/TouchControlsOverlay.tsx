@@ -7,6 +7,7 @@ import {
 import type { InputActionName } from "@elemental-clash/shared";
 import { useAppStore } from "../app/store.js";
 import { resolveDpadActions, virtualInput } from "../game/systems/VirtualInputState.js";
+import { requestMobileFullscreenLandscape } from "../platform/mobileDisplay.js";
 
 function detectInitialTouchDevice(): boolean {
   if (typeof window === "undefined") return false;
@@ -265,11 +266,20 @@ export function TouchControlsOverlay() {
         paddingBottom: "max(14px, env(safe-area-inset-bottom))",
       }}
     >
-      {/* Subtle non-blocking portrait hint on real phones */}
-      <div className="flex justify-center pt-14">
+      {/* Subtle non-blocking portrait prompt with one-tap Fullscreen + Landscape switch */}
+      <div className="flex justify-center pt-12">
         {detectedTouch && isPortrait && !dismissedPortraitHint && (
-          <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-amber-400/50 bg-zinc-950/90 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-200 shadow-lg">
-            <span>Rotate to landscape for best arena view</span>
+          <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-amber-400/60 bg-zinc-950/92 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-200 shadow-lg">
+            <button
+              type="button"
+              onClick={() => {
+                void requestMobileFullscreenLandscape();
+              }}
+              className="flex cursor-pointer items-center gap-1.5 rounded bg-amber-500/25 px-2.5 py-1 text-amber-100 transition hover:bg-amber-500/40"
+            >
+              <span aria-hidden="true">⛶</span>
+              <span>Switch to Fullscreen Landscape</span>
+            </button>
             <button
               type="button"
               aria-label="Dismiss rotate hint"

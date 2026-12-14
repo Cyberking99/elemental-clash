@@ -4,6 +4,7 @@ import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { getSharedAudio } from "../game/systems/AudioSystem.js";
+import { toggleMobileFullscreenLandscape } from "../platform/mobileDisplay.js";
 import { CharacterSelectOverlay } from "./CharacterSelectOverlay.js";
 import { OnlineLobbyOverlay } from "./OnlineLobbyOverlay.js";
 import { PauseModal } from "./PauseModal.js";
@@ -238,9 +239,23 @@ export function HudOverlay() {
       {activeScene === "CharacterSelectScene" && <CharacterSelectOverlay />}
       {activeScene === "ResultsScene" && <ResultsOverlay />}
 
-      {/* Clean uncluttered combat viewport: single subtle Pause trigger in top-right */}
+      {/* Clean uncluttered combat viewport: compact Fullscreen + Pause triggers in top-right */}
       {activeScene === "ArenaScene" && !paused && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-end p-3">
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-end gap-1.5 p-2 sm:p-3"
+          style={{ paddingRight: "max(8px, env(safe-area-inset-right))" }}
+        >
+          <button
+            type="button"
+            aria-label="Toggle Fullscreen & Landscape"
+            title="Fullscreen & Landscape"
+            onClick={blurAfterClick(() => {
+              void toggleMobileFullscreenLandscape();
+            })}
+            className="pointer-events-auto flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-amber-500/30 bg-zinc-950/70 px-2 py-1 text-xs font-black text-zinc-300 opacity-65 transition hover:border-amber-400 hover:text-amber-200 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          >
+            <span aria-hidden="true">⛶</span>
+          </button>
           <button
             type="button"
             aria-label="Pause Match"
@@ -249,10 +264,10 @@ export function HudOverlay() {
               setPaused(true);
               gameBridge.emit("set-paused", { paused: true });
             })}
-            className="pointer-events-auto flex min-h-10 min-w-10 cursor-pointer items-center gap-2 rounded-lg border border-amber-500/30 bg-zinc-950/65 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.18em] text-zinc-300 opacity-60 backdrop-blur-sm transition hover:border-amber-400 hover:text-amber-200 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            className="pointer-events-auto flex min-h-9 min-w-9 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/30 bg-zinc-950/70 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-zinc-300 opacity-65 transition hover:border-amber-400 hover:text-amber-200 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
             <span aria-hidden="true">❚❚</span>
-            <span className="hidden sm:inline">ESC</span>
+            <span className="hidden lg:inline">ESC</span>
           </button>
         </div>
       )}

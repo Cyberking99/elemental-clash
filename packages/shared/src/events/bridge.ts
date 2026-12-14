@@ -11,6 +11,7 @@ export type GameSceneKey =
   | "PreloadScene"
   | "MenuScene"
   | "CharacterSelectScene"
+  | "OnlineLobbyScene"
   | "ArenaScene"
   | "ResultsScene";
 
@@ -28,7 +29,9 @@ export interface MatchSummaryPayload {
 export interface GameBridgeEvents {
   "scene-changed": { scene: GameSceneKey };
   "open-character-select": undefined;
+  "open-online-lobby": undefined;
   "start-local-match": undefined;
+  "start-online-match": undefined;
   "return-to-menu": undefined;
   "reset-arena": undefined;
   "match-ended": MatchSummaryPayload;

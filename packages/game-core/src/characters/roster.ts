@@ -1,7 +1,7 @@
-import type { ElementType, FighterPhysicsConfig } from "@elemental-clash/shared";
+import type { CharacterId, ElementType, FighterPhysicsConfig } from "@elemental-clash/shared";
 import { DEFAULT_FIGHTER_PHYSICS } from "@elemental-clash/shared";
 
-export type CharacterId = "kael" | "mira" | "doran" | "aeris";
+export type { CharacterId };
 
 export interface CharacterStats {
   readonly maxHealth: number;

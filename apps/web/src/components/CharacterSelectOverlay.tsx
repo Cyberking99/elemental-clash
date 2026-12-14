@@ -112,14 +112,33 @@ function FighterFaceOffPanel({
           <StatPips label="DEF" value={character.ratings.defense} alignRight={alignRight} />
         </div>
 
-        <div className="mt-1 border-t border-zinc-800/90 pt-2 text-[11px]">
-          <div className="text-zinc-400">
-            Special:{" "}
+        {/* Elemental Perk Badge */}
+        <div
+          className={`inline-flex items-center gap-1.5 rounded border border-zinc-700/80 bg-zinc-900/80 px-2 py-0.5 text-[10px] font-bold text-zinc-200 ${
+            alignRight ? "self-end" : "self-start"
+          }`}
+        >
+          <span className={`uppercase tracking-wider ${ELEMENT_TEXT[character.element]}`}>
+            Perk
+          </span>
+          <span className="text-zinc-300">{character.perkSummary}</span>
+        </div>
+
+        {/* Special & Ultimate Move List */}
+        <div className="mt-0.5 flex flex-col gap-1 border-t border-zinc-800/90 pt-1.5 text-[11px] leading-snug">
+          <div>
+            <span className="font-black uppercase tracking-wider text-emerald-300">
+              SP · {character.specialEnergyCost} EN
+            </span>{" "}
             <strong className="text-zinc-100">{character.specialName}</strong>
+            <p className="text-[10px] text-zinc-400">{character.specialDescription}</p>
           </div>
-          <div className="text-zinc-400">
-            Ultimate:{" "}
-            <strong className="text-amber-300">{character.ultimateName}</strong>
+          <div>
+            <span className="font-black uppercase tracking-wider text-amber-400">
+              ULT · {character.ultimateEnergyCost} EN
+            </span>{" "}
+            <strong className="text-amber-200">{character.ultimateName}</strong>
+            <p className="text-[10px] text-zinc-400">{character.ultimateDescription}</p>
           </div>
         </div>
       </div>

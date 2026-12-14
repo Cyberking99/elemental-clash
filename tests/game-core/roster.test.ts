@@ -25,6 +25,15 @@ describe("Four-fighter elemental roster and Earth/Air specials", () => {
     expect(doran.stats.maxHealth).toBeGreaterThan(aeris.stats.maxHealth);
     expect(aeris.stats.moveSpeed).toBeGreaterThan(doran.stats.moveSpeed);
     expect(aeris.stats.jumpVelocity).toBeGreaterThan(doran.stats.jumpVelocity);
+
+    // Every warrior declares accurate move list descriptions, perks, and energy costs
+    for (const fighter of CHARACTER_LIST) {
+      expect(fighter.perkSummary.length).toBeGreaterThan(5);
+      expect(fighter.specialDescription.length).toBeGreaterThan(10);
+      expect(fighter.specialEnergyCost).toBe(20);
+      expect(fighter.ultimateDescription.length).toBeGreaterThan(10);
+      expect(fighter.ultimateEnergyCost).toBe(100);
+    }
   });
 
   it("spawns selected Doran (Earth) and Aeris (Air) with their respective max health and mobility", () => {

@@ -22,8 +22,13 @@ export interface CharacterDefinition {
   readonly element: ElementType;
   readonly archetype: string;
   readonly description: string;
+  readonly perkSummary: string;
   readonly specialName: string;
+  readonly specialDescription: string;
+  readonly specialEnergyCost: number;
   readonly ultimateName: string;
+  readonly ultimateDescription: string;
+  readonly ultimateEnergyCost: number;
   readonly ratings: {
     readonly power: number; // 1-5 display rating
     readonly speed: number;
@@ -40,8 +45,13 @@ export const CHARACTER_ROSTER: Record<CharacterId, CharacterDefinition> = {
     element: "fire",
     archetype: "Aggressive Pressure",
     description: "Relentless flame martial artist with high offensive pressure and fireball zoning.",
+    perkSummary: "+8% attack damage on all strikes",
     specialName: "Flame Surge",
+    specialDescription: "Fast fireball projectile (15 DMG) for long-range zoning.",
+    specialEnergyCost: 20,
     ultimateName: "Inferno Nova",
+    ultimateDescription: "Massive flame eruption (34 DMG) engulfing close-to-mid range.",
+    ultimateEnergyCost: 100,
     ratings: { power: 5, speed: 4, defense: 3 },
     stats: {
       maxHealth: 100,
@@ -62,8 +72,13 @@ export const CHARACTER_ROSTER: Record<CharacterId, CharacterDefinition> = {
     element: "water",
     archetype: "Fluid Counter & Control",
     description: "Adaptive tide warrior with sweeping mid-range reach and faster energy flow.",
+    perkSummary: "+15% faster energy gain on combat actions",
     specialName: "Tidal Whip",
+    specialDescription: "Sweeping mid-range water lash (14 DMG) with extended reach.",
+    specialEnergyCost: 20,
     ultimateName: "Abyssal Tidal Wave",
+    ultimateDescription: "Arena-wide surging wave (33 DMG) that crushes enemy projectiles.",
+    ultimateEnergyCost: 100,
     ratings: { power: 3, speed: 4, defense: 4 },
     stats: {
       maxHealth: 100,
@@ -84,8 +99,13 @@ export const CHARACTER_ROSTER: Record<CharacterId, CharacterDefinition> = {
     element: "earth",
     archetype: "Heavy Bruiser",
     description: "Unshakeable stone guardian boasting high vitality, crushing knockback, and boulder projectiles.",
+    perkSummary: "118 max HP & +16% heavier knockback",
     specialName: "Boulder Toss",
+    specialDescription: "Heavy jagged boulder projectile (17 DMG) with crushing knockback.",
+    specialEnergyCost: 20,
     ultimateName: "Tectonic Earthquake",
+    ultimateDescription: "Wide seismic ground shockwave (36 DMG) across mid-to-long range.",
+    ultimateEnergyCost: 100,
     ratings: { power: 5, speed: 2, defense: 5 },
     stats: {
       maxHealth: 118,
@@ -106,8 +126,13 @@ export const CHARACTER_ROSTER: Record<CharacterId, CharacterDefinition> = {
     element: "air",
     archetype: "Agile Rushdown",
     description: "Razor-fast wind acrobat with superior mobility, lofty jumps, and lunging Gale Dash strikes.",
+    perkSummary: "Fastest speed, highest jump & +10% energy gain",
     specialName: "Gale Dash",
+    specialDescription: "Rapid 8-frame lunging wind strike (13 DMG) to close distance fast.",
+    specialEnergyCost: 20,
     ultimateName: "Tempest Cyclone",
+    ultimateDescription: "Towering forward tornado (32 DMG) catching grounded & airborne foes.",
+    ultimateEnergyCost: 100,
     ratings: { power: 3, speed: 5, defense: 2 },
     stats: {
       maxHealth: 90,

@@ -159,9 +159,10 @@ export function OnlineLobbyOverlay() {
     CHARACTER_LIST[1]!;
   const p1Portrait = getFighterPortraitUrl(p1Char.id);
   const p2Portrait = getFighterPortraitUrl(p2Char.id);
+  const myChar = snap.mySlot === "p2" ? p2Char : p1Char;
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-b from-black/85 via-slate-950/65 to-black/90 px-5 py-5 text-white sm:px-10 sm:py-6">
+    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-y-auto bg-gradient-to-b from-black/85 via-slate-950/65 to-black/90 px-5 py-5 text-white sm:px-10 sm:py-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-400/25 pb-3">
         <div>
@@ -410,6 +411,9 @@ export function OnlineLobbyOverlay() {
                   <div className="truncate text-xs text-zinc-400">
                     {p1Info?.name ?? "Host"} · {p1Char.element}
                   </div>
+                  <div className="mt-1 truncate text-[10px] font-semibold text-amber-300/90">
+                    {p1Char.perkSummary}
+                  </div>
                 </div>
               </div>
 
@@ -493,6 +497,9 @@ export function OnlineLobbyOverlay() {
                       <div className="truncate text-xs text-zinc-400">
                         {p2Info.name ?? "Challenger"} · {p2Char.element}
                       </div>
+                      <div className="mt-1 truncate text-[10px] font-semibold text-sky-300/90">
+                        {p2Char.perkSummary}
+                      </div>
                     </div>
                   </>
                 ) : (
@@ -505,6 +512,34 @@ export function OnlineLobbyOverlay() {
                     </span>
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* Active Fighter Move List & Elemental Perk Preview */}
+            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-950/85 px-4 py-3 text-xs backdrop-blur-md md:grid-cols-3">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-400">
+                  Your Warrior · Elemental Perk
+                </div>
+                <div className="mt-0.5 font-black uppercase text-white">
+                  {myChar.name}{" "}
+                  <span className="text-amber-300">· {myChar.title}</span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-zinc-300">{myChar.perkSummary}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">
+                  Special · {myChar.specialEnergyCost} EN
+                </div>
+                <div className="mt-0.5 font-black text-white">{myChar.specialName}</div>
+                <div className="mt-0.5 text-[11px] text-zinc-400">{myChar.specialDescription}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-400">
+                  Ultimate · {myChar.ultimateEnergyCost} EN
+                </div>
+                <div className="mt-0.5 font-black text-amber-200">{myChar.ultimateName}</div>
+                <div className="mt-0.5 text-[11px] text-zinc-400">{myChar.ultimateDescription}</div>
               </div>
             </div>
 

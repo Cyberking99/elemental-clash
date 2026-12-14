@@ -2,6 +2,7 @@ import { create } from "zustand";
 import {
   DEFAULT_KEY_BINDINGS,
   rebindKeyAction,
+  sanitizeDisplayName,
   type CpuDifficulty,
   type GameMode,
   type GameSceneKey,
@@ -22,6 +23,7 @@ interface PersistedSettings {
   audioVolume?: number;
   keyBindings?: TwoPlayerKeyBindings;
   touchControlsMode?: TouchControlsMode;
+  customDisplayName?: string;
 }
 
 function loadPersistedSettings(): PersistedSettings {
@@ -62,6 +64,7 @@ interface AppUiState {
   platformPlayer: PlatformPlayerInfo | null;
   pendingRoomCode: string | null;
   touchControlsMode: TouchControlsMode;
+  customDisplayName: string;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   setPaused: (paused: boolean) => void;
@@ -81,6 +84,7 @@ interface AppUiState {
   setPlatformPlayer: (player: PlatformPlayerInfo | null) => void;
   setPendingRoomCode: (code: string | null) => void;
   setTouchControlsMode: (mode: TouchControlsMode) => void;
+  setCustomDisplayName: (name: string) => void;
 }
 
 /**
@@ -106,6 +110,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   platformPlayer: null,
   pendingRoomCode: null,
   touchControlsMode: initialPersisted.touchControlsMode ?? "auto",
+  customDisplayName: initialPersisted.customDisplayName ?? "",
   keyBindings: initialPersisted.keyBindings ?? DEFAULT_KEY_BINDINGS,
   setActiveScene: (scene) =>
     set((state) => ({
@@ -126,6 +131,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
         audioVolume: state.audioVolume,
         keyBindings: state.keyBindings,
         touchControlsMode: state.touchControlsMode,
+        customDisplayName: state.customDisplayName,
       });
       return { audioMuted };
     }),
@@ -141,6 +147,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
         audioVolume: clamped,
         keyBindings: state.keyBindings,
         touchControlsMode: state.touchControlsMode,
+        customDisplayName: state.customDisplayName,
       });
       return { audioVolume: clamped };
     }),
@@ -152,6 +159,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       audioVolume: get().audioVolume,
       keyBindings: next,
       touchControlsMode: get().touchControlsMode,
+      customDisplayName: get().customDisplayName,
     });
     return next;
   },
@@ -166,6 +174,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       audioVolume: get().audioVolume,
       keyBindings: defaults,
       touchControlsMode: get().touchControlsMode,
+      customDisplayName: get().customDisplayName,
     });
     return defaults;
   },
@@ -186,7 +195,20 @@ export const useAppStore = create<AppUiState>((set, get) => ({
         audioVolume: state.audioVolume,
         keyBindings: state.keyBindings,
         touchControlsMode,
+        customDisplayName: state.customDisplayName,
       });
       return { touchControlsMode };
+    }),
+  setCustomDisplayName: (raw) =>
+    set((state) => {
+      const customDisplayName = sanitizeDisplayName(raw);
+      savePersistedSettings({
+        audioMuted: state.audioMuted,
+        audioVolume: state.audioVolume,
+        keyBindings: state.keyBindings,
+        touchControlsMode: state.touchControlsMode,
+        customDisplayName,
+      });
+      return { customDisplayName };
     }),
 }));

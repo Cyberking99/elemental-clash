@@ -73,6 +73,7 @@ export class HUDSystem {
     scene: Phaser.Scene,
     initialWorld: ArenaWorldState,
     p2LabelTag: string = "P2",
+    p1LabelTag: string = "P1",
   ) {
     this.scene = scene;
     this.hudRoot = scene.add.container(0, 0).setDepth(500).setScrollFactor(0);
@@ -91,7 +92,7 @@ export class HUDSystem {
     this.p1NameText = scene.add.text(
       leftStartX,
       this.barTopY - 30,
-      `P1 · ${p1.name.toUpperCase()}  [${p1.element.toUpperCase()}]`,
+      `${p1LabelTag} · ${p1.name.toUpperCase()}  [${p1.element.toUpperCase()}]`,
       {
         fontFamily: "system-ui, sans-serif",
         fontSize: "20px",

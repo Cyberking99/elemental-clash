@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   FIXED_DT,
+  sanitizeDisplayName,
   type CharacterId,
   type ClientWireMessage,
   type LobbyPlayerInfo,
@@ -157,12 +158,11 @@ export class MatchRoomDO extends DurableObject<Env> {
     if (!meta) return;
 
     if (parsed.type === "join") {
+      const cleanName =
+        typeof parsed.playerName === "string" ? sanitizeDisplayName(parsed.playerName) : "";
       const updated: SocketAttachment = {
         ...attachment,
-        name:
-          typeof parsed.playerName === "string" && parsed.playerName.trim()
-            ? parsed.playerName.trim().slice(0, 20)
-            : attachment.name,
+        name: cleanName || attachment.name,
         characterId: sanitizeCharacter(parsed.characterId, attachment.characterId),
       };
       ws.serializeAttachment(updated);
@@ -174,26 +174,38 @@ export class MatchRoomDO extends DurableObject<Env> {
     }
 
     if (parsed.type === "select") {
-      if (meta.status !== "LOBBY") return;
+      if (meta.status !== "LOBBY" && meta.status !== "MATCH_OVER") return;
+      const cleanName =
+        typeof parsed.playerName === "string" ? sanitizeDisplayName(parsed.playerName) : "";
+      const nextChar = parsed.characterId
+        ? sanitizeCharacter(parsed.characterId, attachment.characterId)
+        : attachment.characterId;
+      const changedCharacter = nextChar !== attachment.characterId;
+      const nextReady =
+        typeof parsed.ready === "boolean"
+          ? parsed.ready
+          : changedCharacter
+            ? false
+            : attachment.ready;
       const updated: SocketAttachment = {
         ...attachment,
-        characterId: parsed.characterId
-          ? sanitizeCharacter(parsed.characterId, attachment.characterId)
-          : attachment.characterId,
-        ready: typeof parsed.ready === "boolean" ? parsed.ready : attachment.ready,
+        name: cleanName || attachment.name,
+        characterId: nextChar,
+        ready: nextReady,
       };
       ws.serializeAttachment(updated);
       if (attachment.slot === "p1" && parsed.stageId) {
         this.updateMetaStage(sanitizeStage(parsed.stageId, meta.stageId));
       }
 
+      const freshMeta = this.getMeta() ?? meta;
       const slots = this.getSlotMap();
       const p1Att = slots.get("p1")?.attachment;
       const p2Att = slots.get("p2")?.attachment;
       if (p1Att?.ready && p2Att?.ready) {
-        this.startMatch(this.getMeta() ?? meta, p1Att, p2Att);
+        this.startMatch(freshMeta, p1Att, p2Att);
       } else {
-        this.broadcastLobby(this.getMeta() ?? meta);
+        this.broadcastLobby(freshMeta);
       }
       return;
     }
@@ -349,6 +361,10 @@ export class MatchRoomDO extends DurableObject<Env> {
     if (isMatchOver) {
       this.updateMetaStatus("MATCH_OVER");
       this.stopSimulationLoop();
+      const freshMeta = this.getMeta();
+      if (freshMeta) {
+        this.broadcastLobby(freshMeta);
+      }
       console.log(
         JSON.stringify({
           event: "online_match_finished",

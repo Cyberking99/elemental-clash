@@ -3,6 +3,7 @@ import {
   FIXED_DT,
   isValidRoomCode,
   normalizeRoomCode,
+  sanitizeDisplayName,
   type ServerWireMessage,
 } from "@elemental-clash/shared";
 import {
@@ -62,6 +63,12 @@ describe("Shared room code utilities", () => {
     expect(isValidRoomCode("ab")).toBe(false);
     expect(isValidRoomCode("K7M2!")).toBe(false);
     expect(isValidRoomCode("")).toBe(false);
+  });
+
+  it("sanitizes custom player display names cleanly", () => {
+    expect(sanitizeDisplayName("  Kefas \n King  ")).toBe("Kefas King");
+    expect(sanitizeDisplayName("ABCDEFGHIJKLMNOPQRSTUVWXYZ")).toHaveLength(20);
+    expect(sanitizeDisplayName("   ")).toBe("");
   });
 });
 
@@ -129,6 +136,16 @@ describe("OnlineMatchClient lifecycle & throttling", () => {
       startInCountdown: false,
     });
     sock.emitServerMessage({
+      type: "lobby",
+      roomCode: "K7M2",
+      status: "LOBBY",
+      stageId: "sky-spire",
+      players: {
+        p1: { slot: "p1", name: "Host", characterId: "kael", ready: true, connected: true },
+        p2: { slot: "p2", name: "Kefas", characterId: "mira", ready: true, connected: true },
+      },
+    });
+    sock.emitServerMessage({
       type: "match-start",
       roomCode: "K7M2",
       stageId: "sky-spire",
@@ -136,6 +153,18 @@ describe("OnlineMatchClient lifecycle & throttling", () => {
     });
     expect(startedRooms).toEqual(["K7M2"]);
     expect(client.getActiveWorld()?.tick).toBe(0);
+    // Match start clears cached ready flags so post-match rematch starts fresh
+    expect(client.getSnapshot().players.p1?.ready).toBe(false);
+    expect(client.getSnapshot().players.p2?.ready).toBe(false);
+
+    // Updating display name & fighter selection sends a valid select message
+    client.updateSelection({ characterId: "doran", playerName: "CyberKing", ready: false });
+    expect(JSON.parse(sock.sent[sock.sent.length - 1]!)).toEqual({
+      type: "select",
+      characterId: "doran",
+      playerName: "CyberKing",
+      ready: false,
+    });
 
     // Input change triggers immediate send; identical input right afterward is deduplicated
     const beforeCount = sock.sent.length;

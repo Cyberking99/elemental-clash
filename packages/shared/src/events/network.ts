@@ -34,6 +34,7 @@ export type ClientWireMessage =
       readonly characterId?: CharacterId;
       readonly stageId?: StageId;
       readonly ready?: boolean;
+      readonly playerName?: string;
     }
   | {
       readonly type: "input";
@@ -107,4 +108,14 @@ export function isValidRoomCode(code: string): boolean {
 
 export function normalizeRoomCode(code: string): string {
   return code.trim().toUpperCase();
+}
+
+export const MAX_PLAYER_DISPLAY_NAME_LENGTH = 20;
+
+export function sanitizeDisplayName(raw: string): string {
+  return raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_PLAYER_DISPLAY_NAME_LENGTH);
 }

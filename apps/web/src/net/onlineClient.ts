@@ -248,6 +248,7 @@ export class OnlineMatchClient {
     characterId?: CharacterId;
     stageId?: StageId;
     ready?: boolean;
+    playerName?: string;
   }): void {
     this.sendMessage({
       type: "select",
@@ -388,6 +389,14 @@ export class OnlineMatchClient {
             roomStatus: "PLAYING",
             stageId: msg.stageId,
             errorMessage: null,
+            players: {
+              p1: this.snapshot.players.p1
+                ? { ...this.snapshot.players.p1, ready: false }
+                : undefined,
+              p2: this.snapshot.players.p2
+                ? { ...this.snapshot.players.p2, ready: false }
+                : undefined,
+            },
           });
           for (const listener of this.matchStartListeners) {
             listener({ world: msg.world, stageId: msg.stageId, roomCode: msg.roomCode });

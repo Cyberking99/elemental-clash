@@ -96,15 +96,17 @@ export class ArenaScene extends Phaser.Scene {
     this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena, selectedStage);
     this.arenaRenderer.renderStaticBackdrop();
 
-    const mySlot = onlineClient.getSnapshot().mySlot;
+    const onlineSnap = onlineClient.getSnapshot();
+    const mySlot = onlineSnap.mySlot;
+    const p1Tag = this.isOnlineMode
+      ? (onlineSnap.players.p1?.name ?? (mySlot === "p1" ? "YOU · P1" : "P1")).toUpperCase()
+      : "P1";
     const p2Tag = this.isOnlineMode
-      ? mySlot === "p2"
-        ? "YOU · P2"
-        : "ONLINE · P2"
+      ? (onlineSnap.players.p2?.name ?? (mySlot === "p2" ? "YOU · P2" : "ONLINE · P2")).toUpperCase()
       : gameMode === "solo"
         ? `CPU (${cpuDifficulty.toUpperCase()})`
         : "P2";
-    this.hudSystem = new HUDSystem(this, initialWorld, p2Tag);
+    this.hudSystem = new HUDSystem(this, initialWorld, p2Tag, p1Tag);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
     this.cameraSystem = new CameraSystem(this);

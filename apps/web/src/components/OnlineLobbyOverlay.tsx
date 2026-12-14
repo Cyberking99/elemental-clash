@@ -2,7 +2,9 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import { CHARACTER_LIST } from "@elemental-clash/game-core";
 import {
   isValidRoomCode,
+  MAX_PLAYER_DISPLAY_NAME_LENGTH,
   normalizeRoomCode,
+  sanitizeDisplayName,
   type CharacterId,
   type StageId,
 } from "@elemental-clash/shared";
@@ -27,23 +29,41 @@ export function OnlineLobbyOverlay() {
   const selectedStage = useAppStore((state) => state.selectedStage);
   const platformPlayer = useAppStore((state) => state.platformPlayer);
   const pendingRoomCode = useAppStore((state) => state.pendingRoomCode);
+  const customDisplayName = useAppStore((state) => state.customDisplayName);
   const selectCharacter = useAppStore((state) => state.selectCharacter);
   const setSelectedStage = useAppStore((state) => state.setSelectedStage);
   const setGameMode = useAppStore((state) => state.setGameMode);
   const setPendingRoomCode = useAppStore((state) => state.setPendingRoomCode);
+  const setCustomDisplayName = useAppStore((state) => state.setCustomDisplayName);
 
   const [joinCode, setJoinCode] = useState(pendingRoomCode ?? "");
+  const [nameDraft, setNameDraft] = useState(customDisplayName);
   const [serverDraft, setServerDraft] = useState(snap.serverUrl);
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null);
 
   const localCharId: CharacterId =
     snap.mySlot === "p2" ? selectedCharacters.p2 : selectedCharacters.p1;
-  const playerName = platformPlayer?.handle ?? undefined;
+  const openGameHandle =
+    platformPlayer?.signedIn && platformPlayer.handle ? `@${platformPlayer.handle}` : null;
+  const effectivePlayerName = openGameHandle ?? (sanitizeDisplayName(nameDraft) || undefined);
 
   useEffect(() => {
     setServerDraft(snap.serverUrl);
   }, [snap.serverUrl]);
+
+  useEffect(() => {
+    setNameDraft(customDisplayName);
+  }, [customDisplayName]);
+
+  const commitDisplayName = (raw: string) => {
+    const clean = sanitizeDisplayName(raw);
+    setNameDraft(clean);
+    setCustomDisplayName(clean);
+    if (clean && snap.roomCode && snap.connectionStatus === "connected" && !openGameHandle) {
+      onlineClient.updateSelection({ playerName: clean });
+    }
+  };
 
   useEffect(() => {
     if (!pendingRoomCode) return;
@@ -51,9 +71,9 @@ export function OnlineLobbyOverlay() {
     setJoinCode(code);
     setPendingRoomCode(null);
     if (onlineClient.getSnapshot().serverUrl) {
-      onlineClient.joinRoom(code, selectedCharacters.p1, selectedStage, playerName);
+      onlineClient.joinRoom(code, selectedCharacters.p1, selectedStage, effectivePlayerName);
     }
-  }, [pendingRoomCode, setPendingRoomCode, selectedCharacters.p1, selectedStage, playerName]);
+  }, [pendingRoomCode, setPendingRoomCode, selectedCharacters.p1, selectedStage, effectivePlayerName]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -104,7 +124,10 @@ export function OnlineLobbyOverlay() {
 
   const handleJoinSubmit = (event: FormEvent) => {
     event.preventDefault();
-    onlineClient.joinRoom(joinCode, localCharId, selectedStage, playerName);
+    if (!openGameHandle) {
+      setCustomDisplayName(nameDraft);
+    }
+    onlineClient.joinRoom(joinCode, localCharId, selectedStage, effectivePlayerName);
   };
 
   const handlePickCharacter = (charId: CharacterId) => {
@@ -151,6 +174,33 @@ export function OnlineLobbyOverlay() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {openGameHandle ? (
+            <span className="rounded border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-1 text-xs font-bold text-emerald-300">
+              {openGameHandle}
+            </span>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                commitDisplayName(nameDraft);
+              }}
+              className="flex items-center gap-1.5 rounded border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 focus-within:border-emerald-400/70"
+            >
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                Name
+              </span>
+              <input
+                type="text"
+                aria-label="Display Name"
+                maxLength={MAX_PLAYER_DISPLAY_NAME_LENGTH}
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onBlur={() => commitDisplayName(nameDraft)}
+                placeholder="Player"
+                className="w-28 bg-transparent text-xs font-bold text-white placeholder:text-zinc-500 focus:outline-none sm:w-36"
+              />
+            </form>
+          )}
           {snap.rttMs !== null && (
             <span className="rounded border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-1 text-xs font-bold text-emerald-300">
               {snap.rttMs} ms
@@ -239,9 +289,10 @@ export function OnlineLobbyOverlay() {
                 <button
                   type="button"
                   disabled={snap.connectionStatus === "connecting"}
-                  onClick={() =>
-                    void onlineClient.quickMatch(localCharId, selectedStage, playerName)
-                  }
+                  onClick={() => {
+                    if (!openGameHandle) setCustomDisplayName(nameDraft);
+                    void onlineClient.quickMatch(localCharId, selectedStage, effectivePlayerName);
+                  }}
                   className="w-full rounded-lg border border-emerald-300/60 bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-black uppercase tracking-[0.2em] text-zinc-950 shadow-lg transition hover:brightness-110 disabled:opacity-50"
                 >
                   {snap.connectionStatus === "connecting" ? "Connecting..." : "Find Quick Match"}
@@ -249,9 +300,10 @@ export function OnlineLobbyOverlay() {
                 <button
                   type="button"
                   disabled={snap.connectionStatus === "connecting"}
-                  onClick={() =>
-                    void onlineClient.createRoom(localCharId, selectedStage, playerName)
-                  }
+                  onClick={() => {
+                    if (!openGameHandle) setCustomDisplayName(nameDraft);
+                    void onlineClient.createRoom(localCharId, selectedStage, effectivePlayerName);
+                  }}
                   className="w-full rounded-lg border border-amber-400/45 bg-amber-500/15 px-5 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
                 >
                   Create Private Room Code

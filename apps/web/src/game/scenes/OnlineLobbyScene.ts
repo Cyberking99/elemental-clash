@@ -80,9 +80,36 @@ export class OnlineLobbyScene extends Phaser.Scene {
       this.stageLayer.add(bg);
     }
 
+    // Showcase the stage's Meshy 3D elemental shrines on the arena flanks, matching Character Select
+    const propY = 825;
+    if (this.textures.exists(stage.leftProp.textureKey)) {
+      const leftGlow = this.add
+        .circle(135, propY - 140, 120, stage.leftProp.outerGlowColor, 0.22)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const leftProp = this.add
+        .image(135, propY, stage.leftProp.textureKey)
+        .setOrigin(0.5, 0.96)
+        .setScale(stage.leftProp.scale * 0.92);
+      this.stageLayer.add([leftGlow, leftProp]);
+    }
+
+    if (this.textures.exists(stage.rightProp.textureKey)) {
+      const rightGlow = this.add
+        .circle(GAME_DESIGN_WIDTH - 135, propY - 140, 120, stage.rightProp.outerGlowColor, 0.22)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      const rightProp = this.add
+        .image(GAME_DESIGN_WIDTH - 135, propY, stage.rightProp.textureKey)
+        .setOrigin(0.5, 0.96)
+        .setScale(stage.rightProp.scale * 0.92);
+      this.stageLayer.add([rightGlow, rightProp]);
+    }
+
+    // Edge-only vignette so the center arena scenery remains vivid and atmospheric
     const vignette = this.add.graphics();
-    vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0.58, 0.58, 0.72, 0.8);
-    vignette.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
+    vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0.5, 0.5, 0, 0);
+    vignette.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, 1240);
+    vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0, 0, 0.72, 0.72);
+    vignette.fillRect(-1600, GAME_DESIGN_HEIGHT - 300, GAME_DESIGN_WIDTH + 3200, 1300);
     this.stageLayer.add(vignette);
   }
 

@@ -36,8 +36,8 @@ const MENU_COMMANDS: readonly MenuCommand[] = [
   {
     id: "online",
     title: "Online Versus · Live 1v1",
-    subtitle: "Quick Match or 4-letter Room Code on Cloudflare Edge",
-    accentClass: "border-emerald-400 from-emerald-500/25 via-teal-500/10",
+    subtitle: "Quick Match or invite a rival with a room code",
+    accentClass: "border-amber-300 from-amber-500/25 via-orange-600/10",
   },
   {
     id: "local",
@@ -101,13 +101,13 @@ function MainMenuOverlay() {
       {/* Top Crest Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="h-2.5 w-2.5 rotate-45 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.85)]" />
+          <div className="h-2.5 w-2.5 rotate-45 bg-amber-400" />
           <span className="text-[11px] font-black uppercase tracking-[0.32em] text-amber-300/90">
-            OpenGame Jam · 2.5D Elemental Arena
+            2.5D Elemental Arena Fighter
           </span>
         </div>
         {platformPlayer?.signedIn && platformPlayer.handle && (
-          <span className="rounded border border-emerald-400/40 bg-emerald-950/60 px-3 py-1 text-xs font-bold tracking-wider text-emerald-300">
+          <span className="border border-amber-400/40 bg-zinc-950/80 px-3 py-1 text-xs font-bold tracking-wider text-amber-200">
             @{platformPlayer.handle}
           </span>
         )}
@@ -185,13 +185,13 @@ function MainMenuOverlay() {
               return (
                 <div
                   key={char.id}
-                  className={`relative overflow-hidden rounded-lg border bg-zinc-950/80 backdrop-blur-sm ${borderGlow}`}
+                  className={`relative overflow-hidden border bg-zinc-950/85 ${borderGlow}`}
                 >
                   {portrait && (
                     <img
                       src={portrait}
                       alt={char.name}
-                      className="h-44 w-44 object-cover object-top"
+                      className="h-44 w-44 scale-[1.32] object-cover object-[50%_14%]"
                     />
                   )}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-3 py-2">

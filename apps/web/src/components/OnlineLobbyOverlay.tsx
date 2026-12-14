@@ -1,19 +1,35 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { CHARACTER_LIST } from "@elemental-clash/game-core";
+import { CHARACTER_LIST, type CharacterDefinition } from "@elemental-clash/game-core";
 import {
   isValidRoomCode,
   MAX_PLAYER_DISPLAY_NAME_LENGTH,
   normalizeRoomCode,
   sanitizeDisplayName,
   type CharacterId,
+  type ElementType,
   type StageId,
 } from "@elemental-clash/shared";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST, getArenaStage } from "../game/rendering/stages.js";
+import { getSharedAudio } from "../game/systems/AudioSystem.js";
 import { onlineClient, type OnlineLobbySnapshot } from "../net/onlineClient.js";
 import { getOpenGameInviteLink } from "../platform/opengame.js";
+
+const ELEMENT_ACCENT_BORDER: Record<ElementType, string> = {
+  fire: "border-orange-500/60 from-orange-600/20 via-zinc-950/75 to-zinc-950/90",
+  water: "border-sky-400/60 from-sky-500/20 via-zinc-950/75 to-zinc-950/90",
+  earth: "border-lime-400/60 from-lime-500/20 via-zinc-950/75 to-zinc-950/90",
+  air: "border-violet-300/60 from-violet-400/20 via-zinc-950/75 to-zinc-950/90",
+};
+
+const ELEMENT_LABEL: Record<ElementType, string> = {
+  fire: "text-orange-300",
+  water: "text-sky-300",
+  earth: "text-lime-300",
+  air: "text-violet-200",
+};
 
 function subscribeLobby(cb: () => void): () => void {
   return onlineClient.subscribeLobby(() => cb());
@@ -21,6 +37,127 @@ function subscribeLobby(cb: () => void): () => void {
 
 function getLobbySnapshot(): OnlineLobbySnapshot {
   return onlineClient.getSnapshot();
+}
+
+function StatBars({
+  label,
+  value,
+  alignRight,
+}: {
+  label: string;
+  value: number;
+  alignRight?: boolean;
+}) {
+  return (
+    <div className={`flex items-center gap-2 text-[10px] ${alignRight ? "flex-row-reverse" : ""}`}>
+      <span className="w-7 font-bold uppercase tracking-wider text-zinc-400">{label}</span>
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((pip) => (
+          <span
+            key={pip}
+            className={`h-1.5 w-3.5 ${pip <= value ? "bg-amber-400" : "bg-zinc-800"}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OnlineFighterCard({
+  character,
+  playerName,
+  slotTag,
+  isReady,
+  alignRight,
+}: {
+  character: CharacterDefinition;
+  playerName: string;
+  slotTag: string;
+  isReady: boolean;
+  alignRight?: boolean;
+}) {
+  const portrait = getFighterPortraitUrl(character.id);
+  return (
+    <div
+      className={`relative flex items-stretch gap-3.5 border bg-gradient-to-b p-3.5 shadow-2xl ${ELEMENT_ACCENT_BORDER[character.element]} ${
+        alignRight ? "flex-row-reverse text-right" : "text-left"
+      }`}
+    >
+      {/* Top forged gold accent hairline */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
+
+      {/* Heroic tightly-cropped bust portrait */}
+      <div className="relative shrink-0">
+        <div className="h-32 w-24 overflow-hidden border border-amber-500/35 bg-zinc-950 sm:h-40 sm:w-32">
+          {portrait && (
+            <img
+              src={portrait}
+              alt={character.name}
+              className={`h-full w-full scale-[1.32] object-cover object-[50%_14%] transition duration-200 ${
+                alignRight ? "-scale-x-[1.32]" : ""
+              }`}
+            />
+          )}
+        </div>
+        <div
+          className={`absolute -top-2 ${
+            alignRight ? "-right-2" : "-left-2"
+          } bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-950 shadow`}
+        >
+          {slotTag}
+        </div>
+        <div
+          className={`absolute bottom-1.5 ${
+            alignRight ? "left-1.5" : "right-1.5"
+          } border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[0.18em] ${
+            isReady
+              ? "border-amber-300 bg-amber-400 text-zinc-950"
+              : "border-zinc-700 bg-zinc-950/90 text-zinc-400"
+          }`}
+        >
+          {isReady ? "READY" : "PICKING"}
+        </div>
+      </div>
+
+      {/* Warrior Identity, Stats & Moves */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+        <div>
+          <div
+            className={`text-[10px] font-black uppercase tracking-[0.22em] ${ELEMENT_LABEL[character.element]}`}
+          >
+            {playerName} · {character.element}
+          </div>
+          <h3 className="mt-0.5 text-2xl font-black uppercase leading-none tracking-wider text-stone-100 sm:text-3xl">
+            {character.name}
+          </h3>
+          <div className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300/90">
+            {character.title}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <StatBars label="PWR" value={character.ratings.power} alignRight={alignRight} />
+          <StatBars label="SPD" value={character.ratings.speed} alignRight={alignRight} />
+          <StatBars label="DEF" value={character.ratings.defense} alignRight={alignRight} />
+        </div>
+
+        <div className="border-t border-zinc-800/90 pt-1.5 text-[10px] leading-snug">
+          <div className="font-semibold text-zinc-300">
+            <span className={`uppercase tracking-wider ${ELEMENT_LABEL[character.element]}`}>
+              Perk:
+            </span>{" "}
+            {character.perkSummary}
+          </div>
+          <div className="mt-0.5 text-zinc-400">
+            <strong className="text-stone-200">{character.specialName}</strong>{" "}
+            <span>({character.specialEnergyCost} EN)</span> ·{" "}
+            <strong className="text-amber-300">{character.ultimateName}</strong>{" "}
+            <span>({character.ultimateEnergyCost} EN)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function OnlineLobbyOverlay() {
@@ -73,7 +210,13 @@ export function OnlineLobbyOverlay() {
     if (onlineClient.getSnapshot().serverUrl) {
       onlineClient.joinRoom(code, selectedCharacters.p1, selectedStage, effectivePlayerName);
     }
-  }, [pendingRoomCode, setPendingRoomCode, selectedCharacters.p1, selectedStage, effectivePlayerName]);
+  }, [
+    pendingRoomCode,
+    setPendingRoomCode,
+    selectedCharacters.p1,
+    selectedStage,
+    effectivePlayerName,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -101,6 +244,7 @@ export function OnlineLobbyOverlay() {
 
   const copyRoomCode = async () => {
     if (!snap.roomCode) return;
+    getSharedAudio().playUiSelect();
     try {
       await navigator.clipboard.writeText(snap.roomCode);
       flashCopyBanner("Code copied");
@@ -111,6 +255,7 @@ export function OnlineLobbyOverlay() {
 
   const copyInviteUrl = async () => {
     if (!snap.roomCode || typeof window === "undefined") return;
+    getSharedAudio().playUiSelect();
     const url =
       getOpenGameInviteLink(snap.roomCode) ??
       `${window.location.origin}${window.location.pathname}?room=${snap.roomCode}`;
@@ -124,6 +269,7 @@ export function OnlineLobbyOverlay() {
 
   const handleJoinSubmit = (event: FormEvent) => {
     event.preventDefault();
+    getSharedAudio().playUiSelect();
     if (!openGameHandle) {
       setCustomDisplayName(nameDraft);
     }
@@ -131,6 +277,7 @@ export function OnlineLobbyOverlay() {
   };
 
   const handlePickCharacter = (charId: CharacterId) => {
+    getSharedAudio().playUiSelect();
     const slot = snap.mySlot ?? "p1";
     selectCharacter(slot, charId);
     if (snap.roomCode && snap.connectionStatus === "connected") {
@@ -139,6 +286,7 @@ export function OnlineLobbyOverlay() {
   };
 
   const handlePickStage = (stageId: StageId) => {
+    getSharedAudio().playUiSelect();
     setSelectedStage(stageId);
     if (snap.roomCode && snap.mySlot === "p1" && snap.connectionStatus === "connected") {
       onlineClient.updateSelection({ stageId });
@@ -157,26 +305,42 @@ export function OnlineLobbyOverlay() {
   const p2Char =
     CHARACTER_LIST.find((c) => c.id === (p2Info?.characterId ?? selectedCharacters.p2)) ??
     CHARACTER_LIST[1]!;
-  const p1Portrait = getFighterPortraitUrl(p1Char.id);
-  const p2Portrait = getFighterPortraitUrl(p2Char.id);
   const myChar = snap.mySlot === "p2" ? p2Char : p1Char;
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-y-auto bg-gradient-to-b from-black/85 via-slate-950/65 to-black/90 px-5 py-5 text-white sm:px-10 sm:py-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-400/25 pb-3">
-        <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.28em] text-emerald-300">
-            Online Versus · Cloudflare Edge Arena
-          </p>
-          <h2 className="text-xl font-black uppercase tracking-wider text-white sm:text-2xl">
-            {inRoom ? `Room ${snap.roomCode}` : "Find Challenger"}
+    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-y-auto px-5 py-4 text-stone-100 sm:px-10 sm:py-6">
+      {/* Top Arcade Header — mirrors Character Select */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            getSharedAudio().playUiSelect();
+            onlineClient.disconnect();
+            gameBridge.emit("return-to-menu", undefined);
+          }}
+          className="cursor-pointer border border-zinc-700/80 bg-zinc-950/80 px-3.5 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-zinc-200 transition hover:border-amber-400 hover:text-amber-200"
+        >
+          ← Menu
+        </button>
+
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300/85">
+            <span>Online Versus · Best of 3</span>
+            {snap.rttMs !== null && (
+              <span className="border-l border-zinc-700 pl-2.5 font-mono text-zinc-300">
+                {snap.rttMs} ms
+              </span>
+            )}
+          </div>
+          <h2 className="mt-0.5 text-2xl font-black uppercase tracking-[0.16em] text-amber-200 sm:text-3xl">
+            {inRoom ? `ARENA ${snap.roomCode}` : "ONLINE ARENA"}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Display Name (OpenGame handle or custom player name) */}
+        <div className="flex items-center gap-2">
           {openGameHandle ? (
-            <span className="rounded border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-1 text-xs font-bold text-emerald-300">
+            <span className="border border-amber-500/40 bg-zinc-950/85 px-3 py-1.5 text-xs font-black tracking-wider text-amber-200">
               {openGameHandle}
             </span>
           ) : (
@@ -185,9 +349,9 @@ export function OnlineLobbyOverlay() {
                 e.preventDefault();
                 commitDisplayName(nameDraft);
               }}
-              className="flex items-center gap-1.5 rounded border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 focus-within:border-emerald-400/70"
+              className="flex items-center gap-2 border border-zinc-700/80 bg-zinc-950/85 px-3 py-1.5 focus-within:border-amber-400"
             >
-              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
                 Name
               </span>
               <input
@@ -197,46 +361,50 @@ export function OnlineLobbyOverlay() {
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
                 onBlur={() => commitDisplayName(nameDraft)}
-                placeholder="Player"
-                className="w-28 bg-transparent text-xs font-bold text-white placeholder:text-zinc-500 focus:outline-none sm:w-36"
+                placeholder="Warrior"
+                className="w-24 bg-transparent text-xs font-bold uppercase tracking-wider text-stone-100 placeholder:text-zinc-600 focus:outline-none sm:w-32"
               />
             </form>
           )}
-          {snap.rttMs !== null && (
-            <span className="rounded border border-emerald-400/40 bg-emerald-950/70 px-2.5 py-1 text-xs font-bold text-emerald-300">
-              {snap.rttMs} ms
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowServerConfig((prev) => !prev)}
-            className="rounded border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300 transition hover:border-amber-400/60 hover:text-white"
-          >
-            {showServerConfig ? "Hide Server" : "Server URL"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onlineClient.disconnect();
-              gameBridge.emit("return-to-menu", undefined);
-            }}
-            className="rounded border border-zinc-700 bg-zinc-900/90 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-zinc-200 transition hover:border-rose-400/60 hover:text-white"
-          >
-            ← Menu (ESC)
-          </button>
         </div>
       </div>
 
-      {/* Optional Server Endpoint Config */}
+      {/* Error Banner with Solo fallback & quiet custom server config */}
+      {snap.errorMessage && (
+        <div className="mx-auto mt-3 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 border-l-4 border-rose-500 bg-zinc-950/92 px-4 py-2.5 text-xs text-rose-100 shadow-xl">
+          <span>{snap.errorMessage}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowServerConfig((prev) => !prev)}
+              className="cursor-pointer border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-amber-400"
+            >
+              Custom Server
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onlineClient.disconnect();
+                setGameMode("solo");
+                gameBridge.emit("open-character-select", undefined);
+              }}
+              className="cursor-pointer border border-amber-400/60 bg-amber-500/20 px-3 py-1 font-black uppercase tracking-wider text-amber-200 hover:bg-amber-500/35"
+            >
+              Play Solo vs CPU
+            </button>
+          </div>
+        </div>
+      )}
+
       {showServerConfig && (
-        <div className="mx-auto mt-2 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-lg border border-amber-400/35 bg-zinc-950/90 px-4 py-2.5 text-xs">
-          <span className="font-bold uppercase tracking-wider text-amber-300">Worker URL</span>
+        <div className="mx-auto mt-2 flex w-full max-w-2xl flex-wrap items-center gap-2 border border-amber-500/35 bg-zinc-950/95 px-4 py-2 text-xs">
+          <span className="font-bold uppercase tracking-wider text-amber-300">Server</span>
           <input
             type="url"
             value={serverDraft}
             onChange={(e) => setServerDraft(e.target.value)}
-            placeholder="http://127.0.0.1:8787 or https://...workers.dev"
-            className="min-w-[220px] flex-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-white focus:border-emerald-400 focus:outline-none"
+            placeholder="https://elemental-clash-server.recoil-worker.workers.dev"
+            className="min-w-[200px] flex-1 border border-zinc-700 bg-zinc-900 px-3 py-1 font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
           />
           <button
             type="button"
@@ -244,348 +412,286 @@ export function OnlineLobbyOverlay() {
               onlineClient.setServerUrl(serverDraft);
               setShowServerConfig(false);
             }}
-            className="rounded bg-emerald-500 px-3 py-1.5 font-bold uppercase tracking-wider text-zinc-950 transition hover:bg-emerald-400"
+            className="cursor-pointer bg-amber-400 px-3 py-1 font-black uppercase tracking-wider text-zinc-950 hover:bg-amber-300"
           >
             Save
           </button>
         </div>
       )}
 
-      {/* Error / Status Banner */}
-      {snap.errorMessage && (
-        <div className="mx-auto mt-3 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-400/50 bg-rose-950/75 px-4 py-2.5 text-xs text-rose-100">
-          <span>{snap.errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => {
-              onlineClient.disconnect();
-              setGameMode("solo");
-              gameBridge.emit("open-character-select", undefined);
-            }}
-            className="rounded border border-amber-400/60 bg-amber-500/20 px-3 py-1 font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/30"
-          >
-            Play Solo vs CPU
-          </button>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <div className="my-auto flex w-full flex-col items-center gap-5 py-3">
+      {/* Center Content */}
+      <div className="my-auto flex w-full flex-col items-center justify-center py-3">
         {!inRoom ? (
-          <div className="grid w-full max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
-            {/* Matchmaking Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-emerald-400/35 bg-zinc-950/85 p-5 shadow-2xl backdrop-blur-md">
+          <div className="grid w-full max-w-3xl grid-cols-1 gap-5 md:grid-cols-2">
+            {/* Matchmaking Column */}
+            <div className="relative flex flex-col justify-between border border-amber-500/35 bg-zinc-950/82 p-6 shadow-2xl">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-amber-400 via-orange-500 to-transparent" />
               <div>
-                <div className="text-xs font-black uppercase tracking-[0.22em] text-emerald-300">
-                  Instant Matchmaking
-                </div>
-                <h3 className="mt-1 text-xl font-black uppercase text-white">Quick Match</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                  Pairs you immediately with any challenger waiting in the global queue, or opens a
-                  fresh edge arena while you warm up.
+                <h3 className="text-xl font-black uppercase tracking-[0.14em] text-stone-100">
+                  Enter the Clash
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  Match instantly against a waiting opponent, or forge a private room to duel a
+                  friend by code or invite link.
                 </p>
               </div>
 
-              <div className="mt-5 flex flex-col gap-2.5">
+              <div className="mt-6 flex flex-col gap-2.5">
                 <button
                   type="button"
                   disabled={snap.connectionStatus === "connecting"}
                   onClick={() => {
+                    getSharedAudio().playUiSelect();
                     if (!openGameHandle) setCustomDisplayName(nameDraft);
                     void onlineClient.quickMatch(localCharId, selectedStage, effectivePlayerName);
                   }}
-                  className="w-full rounded-lg border border-emerald-300/60 bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-black uppercase tracking-[0.2em] text-zinc-950 shadow-lg transition hover:brightness-110 disabled:opacity-50"
+                  className="w-full cursor-pointer border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-5 py-3 text-sm font-black uppercase tracking-[0.2em] text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
                 >
-                  {snap.connectionStatus === "connecting" ? "Connecting..." : "Find Quick Match"}
+                  {snap.connectionStatus === "connecting" ? "Connecting..." : "Quick Match"}
                 </button>
                 <button
                   type="button"
                   disabled={snap.connectionStatus === "connecting"}
                   onClick={() => {
+                    getSharedAudio().playUiSelect();
                     if (!openGameHandle) setCustomDisplayName(nameDraft);
                     void onlineClient.createRoom(localCharId, selectedStage, effectivePlayerName);
                   }}
-                  className="w-full rounded-lg border border-amber-400/45 bg-amber-500/15 px-5 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+                  className="w-full cursor-pointer border border-amber-500/45 bg-zinc-900/90 px-5 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 disabled:opacity-50"
                 >
-                  Create Private Room Code
+                  Create Private Room
                 </button>
               </div>
             </div>
 
-            {/* Join Room Card */}
-            <div className="flex flex-col justify-between rounded-xl border border-sky-400/30 bg-zinc-950/85 p-5 shadow-2xl backdrop-blur-md">
+            {/* Join Room Column */}
+            <div className="relative flex flex-col justify-between border border-zinc-700/80 bg-zinc-950/82 p-6 shadow-2xl">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-zinc-500 to-transparent" />
               <div>
-                <div className="text-xs font-black uppercase tracking-[0.22em] text-sky-300">
-                  Challenge a Friend
-                </div>
-                <h3 className="mt-1 text-xl font-black uppercase text-white">Join Room Code</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                  Enter a 4-character invite code shared by your opponent to enter their private
-                  arena.
+                <h3 className="text-xl font-black uppercase tracking-[0.14em] text-stone-100">
+                  Join by Code
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  Have a 4-letter invite code from a rival? Enter it below to step straight into
+                  their arena.
                 </p>
               </div>
 
-              <form onSubmit={handleJoinSubmit} className="mt-5 flex flex-col gap-2.5">
+              <form onSubmit={handleJoinSubmit} className="mt-6 flex flex-col gap-2.5">
                 <input
                   type="text"
                   maxLength={8}
                   value={joinCode}
                   onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
-                  placeholder="ROOM CODE (E.G. K7M2)"
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-center font-mono text-lg font-black uppercase tracking-[0.35em] text-white placeholder:text-xs placeholder:tracking-widest placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none"
+                  placeholder="E.G. K7M2"
+                  className="w-full border border-zinc-700 bg-zinc-900/95 px-4 py-3 text-center font-mono text-xl font-black uppercase tracking-[0.38em] text-amber-200 placeholder:text-xs placeholder:tracking-[0.28em] placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={snap.connectionStatus === "connecting" || !isValidRoomCode(joinCode)}
-                  className="w-full rounded-lg border border-sky-400/50 bg-sky-500/25 px-5 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-sky-100 transition hover:bg-sky-500/35 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="w-full cursor-pointer border border-amber-500/50 bg-amber-500/15 px-5 py-2.5 text-xs font-black uppercase tracking-[0.18em] text-amber-200 transition hover:bg-amber-500/30 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Join Arena
+                  Enter Room
                 </button>
               </form>
             </div>
           </div>
         ) : (
-          /* Active Room Face-Off */
-          <div className="flex w-full max-w-5xl flex-col gap-4">
-            {/* Invite Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-zinc-950/85 px-5 py-3 backdrop-blur-md">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-400">
-                  Room Code
-                </span>
-                <span className="rounded border border-amber-400/50 bg-amber-500/15 px-3 py-1 font-mono text-xl font-black tracking-[0.28em] text-amber-300">
-                  {snap.roomCode}
-                </span>
-                {copiedBanner && (
-                  <span className="text-xs font-bold text-emerald-300">{copiedBanner}</span>
-                )}
-              </div>
+          /* Active Room MK Face-Off */
+          <div className="flex w-full max-w-6xl flex-col gap-4">
+            {/* Fighter Face-Off Row */}
+            <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+              {/* P1 Panel */}
+              <OnlineFighterCard
+                character={p1Char}
+                playerName={p1Info?.name ?? "Host"}
+                slotTag={snap.mySlot === "p1" ? "YOU · P1" : "P1"}
+                isReady={Boolean(p1Info?.ready)}
+              />
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void copyRoomCode()}
-                  className="rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-zinc-200 hover:border-amber-400/50"
-                >
-                  Copy Code
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void copyInviteUrl()}
-                  className="rounded border border-emerald-400/45 bg-emerald-500/20 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-200 hover:bg-emerald-500/30"
-                >
-                  Copy Invite Link
-                </button>
-              </div>
-            </div>
+              {/* Center VS Crest + Invite & Ready Controls */}
+              <div className="flex flex-col items-center gap-3 px-2 text-center">
+                <div className="flex h-12 w-12 rotate-45 items-center justify-center border-2 border-amber-400/80 bg-zinc-950/90 shadow-lg">
+                  <span className="-rotate-45 text-base font-black tracking-wider text-amber-300">
+                    VS
+                  </span>
+                </div>
 
-            {/* P1 vs P2 Face-Off */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {/* P1 Card */}
-              <div className="flex items-center gap-3 rounded-xl border border-amber-400/40 bg-zinc-950/85 p-4 backdrop-blur-md">
-                {p1Portrait && (
-                  <img
-                    src={p1Portrait}
-                    alt={p1Char.name}
-                    className="h-20 w-20 rounded-lg border border-amber-400/40 object-cover object-top"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
+                {/* Room Code & Invite Strip */}
+                <div className="flex flex-col items-center gap-1.5 border border-amber-500/35 bg-zinc-950/88 px-4 py-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-black uppercase tracking-widest text-amber-300">
-                      P1 {snap.mySlot === "p1" ? "(YOU)" : ""}
+                    <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-400">
+                      Code
                     </span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                        p1Info?.ready
-                          ? "bg-emerald-500/25 text-emerald-300"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
+                    <span className="font-mono text-lg font-black tracking-[0.28em] text-amber-300">
+                      {snap.roomCode}
+                    </span>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void copyRoomCode()}
+                      className="cursor-pointer border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-200 hover:border-amber-400 hover:text-amber-200"
                     >
-                      {p1Info?.ready ? "READY" : "PICKING"}
+                      Copy Code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyInviteUrl()}
+                      className="cursor-pointer border border-amber-500/50 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/30"
+                    >
+                      Invite Link
+                    </button>
+                  </div>
+                  {copiedBanner && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      {copiedBanner}
                     </span>
-                  </div>
-                  <div className="truncate text-lg font-black uppercase text-white">
-                    {p1Char.name}
-                  </div>
-                  <div className="truncate text-xs text-zinc-400">
-                    {p1Info?.name ?? "Host"} · {p1Char.element}
-                  </div>
-                  <div className="mt-1 truncate text-[10px] font-semibold text-amber-300/90">
-                    {p1Char.perkSummary}
-                  </div>
-                </div>
-              </div>
-
-              {/* Center Stage & Ready Controls */}
-              <div className="flex flex-col items-center justify-between rounded-xl border border-zinc-700/70 bg-zinc-950/85 p-4 text-center backdrop-blur-md">
-                <div className="w-full">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-zinc-400">
-                    Arena Stage {snap.mySlot !== "p1" ? "(Host picks)" : ""}
-                  </div>
-                  <div className="mt-1 text-sm font-black uppercase text-amber-200">
-                    {stageDef.name}
-                  </div>
-                  <div className="mt-2 flex justify-center gap-1.5">
-                    {ARENA_STAGE_LIST.map((stage) => {
-                      const active = stage.id === snap.stageId;
-                      return (
-                        <button
-                          key={stage.id}
-                          type="button"
-                          disabled={snap.mySlot !== "p1"}
-                          onClick={() => handlePickStage(stage.id)}
-                          className={`rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
-                            active
-                              ? "border-amber-400 bg-amber-500/25 text-amber-200"
-                              : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-white"
-                          } disabled:cursor-default disabled:opacity-75`}
-                        >
-                          {stage.name.split(" ")[0]}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  )}
                 </div>
 
+                {/* Ready CTA */}
                 <button
                   type="button"
-                  onClick={() => onlineClient.updateSelection({ ready: !myPlayerInfo?.ready })}
-                  className={`mt-3 w-full rounded-lg border px-4 py-2.5 text-xs font-black uppercase tracking-[0.2em] transition ${
+                  onClick={() => {
+                    getSharedAudio().playUiSelect();
+                    onlineClient.updateSelection({ ready: !myPlayerInfo?.ready });
+                  }}
+                  className={`min-w-[196px] cursor-pointer border-2 px-5 py-2.5 text-xs font-black uppercase tracking-[0.2em] transition ${
                     myPlayerInfo?.ready
-                      ? "border-emerald-300 bg-emerald-500 text-zinc-950 shadow-[0_0_20px_rgba(16,185,129,0.45)]"
-                      : "border-amber-400 bg-amber-500/25 text-amber-200 hover:bg-amber-500/40"
+                      ? "border-amber-200 bg-zinc-950/95 text-amber-300"
+                      : "border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 text-zinc-950 hover:brightness-110"
                   }`}
                 >
                   {myPlayerInfo?.ready
                     ? p1Info?.ready && p2Info?.ready
-                      ? "Launching..."
-                      : "Ready! (Waiting)"
-                    : "Lock In & Ready"}
+                      ? "Starting Match..."
+                      : "Locked In · Cancel"
+                    : "Lock In & Fight"}
                 </button>
               </div>
 
-              {/* P2 Card */}
-              <div className="flex items-center gap-3 rounded-xl border border-sky-400/40 bg-zinc-950/85 p-4 backdrop-blur-md">
-                {p2Info ? (
-                  <>
-                    {p2Portrait && (
-                      <img
-                        src={p2Portrait}
-                        alt={p2Char.name}
-                        className="h-20 w-20 rounded-lg border border-sky-400/40 object-cover object-top"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-black uppercase tracking-widest text-sky-300">
-                          P2 {snap.mySlot === "p2" ? "(YOU)" : ""}
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                            p2Info.ready
-                              ? "bg-emerald-500/25 text-emerald-300"
-                              : "bg-zinc-800 text-zinc-400"
-                          }`}
-                        >
-                          {p2Info.ready ? "READY" : "PICKING"}
-                        </span>
-                      </div>
-                      <div className="truncate text-lg font-black uppercase text-white">
-                        {p2Char.name}
-                      </div>
-                      <div className="truncate text-xs text-zinc-400">
-                        {p2Info.name ?? "Challenger"} · {p2Char.element}
-                      </div>
-                      <div className="mt-1 truncate text-[10px] font-semibold text-sky-300/90">
-                        {p2Char.perkSummary}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex w-full flex-col items-center justify-center py-3 text-center">
-                    <span className="animate-pulse text-xs font-black uppercase tracking-[0.2em] text-sky-300">
-                      Waiting for Challenger...
-                    </span>
-                    <span className="mt-1 text-[11px] text-zinc-400">
-                      Share code <strong className="text-amber-300">{snap.roomCode}</strong>
-                    </span>
+              {/* P2 Panel */}
+              {p2Info ? (
+                <OnlineFighterCard
+                  character={p2Char}
+                  playerName={p2Info.name ?? "Challenger"}
+                  slotTag={snap.mySlot === "p2" ? "YOU · P2" : "P2"}
+                  isReady={Boolean(p2Info.ready)}
+                  alignRight
+                />
+              ) : (
+                <div className="relative flex min-h-[172px] flex-col items-center justify-center border border-dashed border-amber-500/35 bg-zinc-950/75 p-5 text-center">
+                  <div className="text-xs font-black uppercase tracking-[0.26em] text-amber-300/90">
+                    Awaiting Challenger
                   </div>
-                )}
-              </div>
+                  <p className="mt-1.5 text-xs text-zinc-400">
+                    Share code <strong className="font-mono text-amber-200">{snap.roomCode}</strong>{" "}
+                    or send the Invite Link
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Active Fighter Move List & Elemental Perk Preview */}
-            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-zinc-700/70 bg-zinc-950/85 px-4 py-3 text-xs backdrop-blur-md md:grid-cols-3">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-400">
-                  Your Warrior · Elemental Perk
-                </div>
-                <div className="mt-0.5 font-black uppercase text-white">
-                  {myChar.name}{" "}
-                  <span className="text-amber-300">· {myChar.title}</span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-300">{myChar.perkSummary}</div>
+            {/* Bottom Roster & Stage Dock — mirrors Character Select */}
+            <div className="flex flex-col gap-2.5 border-t border-amber-500/20 pt-3">
+              {/* Fighter Picker */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {CHARACTER_LIST.map((char) => {
+                  const isMine = (myPlayerInfo?.characterId ?? localCharId) === char.id;
+                  const portrait = getFighterPortraitUrl(char.id);
+                  return (
+                    <button
+                      key={char.id}
+                      type="button"
+                      onClick={() => handlePickCharacter(char.id)}
+                      className={`flex cursor-pointer items-center gap-3 border px-3 py-2 text-left transition ${
+                        isMine
+                          ? "border-amber-400 bg-zinc-900/95"
+                          : "border-zinc-800 bg-zinc-950/82 hover:border-zinc-600"
+                      }`}
+                    >
+                      <div className="h-12 w-12 shrink-0 overflow-hidden border border-zinc-700 bg-zinc-950">
+                        {portrait && (
+                          <img
+                            src={portrait}
+                            alt={char.name}
+                            className="h-full w-full scale-[1.35] object-cover object-[50%_14%]"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-black uppercase tracking-wider text-stone-100">
+                          {char.name}
+                        </div>
+                        <div
+                          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${ELEMENT_LABEL[char.element]}`}
+                        >
+                          {char.element} · {char.specialName}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">
-                  Special · {myChar.specialEnergyCost} EN
-                </div>
-                <div className="mt-0.5 font-black text-white">{myChar.specialName}</div>
-                <div className="mt-0.5 text-[11px] text-zinc-400">{myChar.specialDescription}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-400">
-                  Ultimate · {myChar.ultimateEnergyCost} EN
-                </div>
-                <div className="mt-0.5 font-black text-amber-200">{myChar.ultimateName}</div>
-                <div className="mt-0.5 text-[11px] text-zinc-400">{myChar.ultimateDescription}</div>
-              </div>
-            </div>
 
-            {/* Fighter Selection Strip */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {CHARACTER_LIST.map((char) => {
-                const isMine = (myPlayerInfo?.characterId ?? localCharId) === char.id;
-                const portrait = getFighterPortraitUrl(char.id);
-                return (
-                  <button
-                    key={char.id}
-                    type="button"
-                    onClick={() => handlePickCharacter(char.id)}
-                    className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition ${
-                      isMine
-                        ? "border-emerald-400 bg-emerald-500/20 shadow-[0_0_16px_rgba(16,185,129,0.25)]"
-                        : "border-zinc-700/70 bg-zinc-950/80 hover:border-zinc-500"
-                    }`}
-                  >
-                    {portrait && (
-                      <img
-                        src={portrait}
-                        alt={char.name}
-                        className="h-11 w-11 rounded object-cover object-top"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-black uppercase text-white">
-                        {char.name}
-                      </div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                        {char.element}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+              {/* Arena Selector & Your Active Move Detail Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-zinc-800/90 bg-zinc-950/85 px-4 py-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-[0.22em] text-zinc-400">
+                    Arena {snap.mySlot !== "p1" ? "(Host)" : ""}
+                  </span>
+                  {ARENA_STAGE_LIST.map((stage) => {
+                    const active = stage.id === snap.stageId;
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        disabled={snap.mySlot !== "p1"}
+                        onClick={() => handlePickStage(stage.id)}
+                        className={`flex cursor-pointer items-center gap-2 border px-2 py-1 text-[10px] font-black uppercase tracking-wider transition ${
+                          active
+                            ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                            : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
+                        } disabled:cursor-default disabled:opacity-80`}
+                      >
+                        <img
+                          src={stage.bgAssetPath}
+                          alt={stage.name}
+                          className="h-5 w-9 object-cover"
+                        />
+                        <span>{stage.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden text-[11px] text-zinc-400 xl:block">
+                  <strong className="text-stone-200">{myChar.specialName}:</strong>{" "}
+                  {myChar.specialDescription}{" "}
+                  <span className="mx-1.5 text-zinc-600">|</span>
+                  <strong className="text-amber-300">{myChar.ultimateName}:</strong>{" "}
+                  {myChar.ultimateDescription}
+                </div>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-emerald-400/20 pt-3 text-[11px] uppercase tracking-[0.2em] text-zinc-400">
-        <span>In Online Matches: Use WASD + J / K / L / U / I (P1 Keys)</span>
-        <span>Best of 3 · Authoritative 60Hz Edge Room</span>
+      {/* Subtle Bottom Prompt */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-zinc-400">
+        <span>Stage: {stageDef.name}</span>
+        <div className="flex items-center gap-4">
+          <span>Controls: WASD + J / K / L / U / I · ESC for Options</span>
+          <button
+            type="button"
+            onClick={() => setShowServerConfig((prev) => !prev)}
+            className="cursor-pointer text-zinc-500 underline-offset-2 hover:text-zinc-300 hover:underline"
+          >
+            Server
+          </button>
+        </div>
       </div>
     </div>
   );

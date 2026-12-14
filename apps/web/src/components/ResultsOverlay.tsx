@@ -79,8 +79,8 @@ export function ResultsOverlay() {
         : `${summary.winnerSlot.toUpperCase()} VICTORIOUS · LOCAL 2P`;
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center overflow-y-auto bg-black/55 px-4 py-4 text-center backdrop-blur-xs sm:px-6">
-      <div className="relative flex w-full max-w-2xl flex-col items-center gap-4 overflow-hidden rounded-xl border border-amber-500/50 bg-zinc-950/92 px-6 py-6 shadow-[0_0_70px_rgba(0,0,0,0.9)] backdrop-blur-md sm:px-8 sm:py-7">
+    <div className="fixed inset-0 flex flex-col items-center justify-center overflow-y-auto bg-black/55 px-4 py-4 text-center sm:px-6">
+      <div className="relative flex w-full max-w-2xl flex-col items-center gap-4 overflow-hidden border border-amber-500/50 bg-zinc-950/94 px-6 py-6 shadow-[0_0_70px_rgba(0,0,0,0.9)] sm:px-8 sm:py-7">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
         <span className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-400">
@@ -88,11 +88,11 @@ export function ResultsOverlay() {
         </span>
 
         {winnerPortrait && (
-          <div className="h-24 w-24 overflow-hidden rounded-lg border-2 border-amber-400/70 bg-zinc-900 shadow-[0_0_28px_rgba(251,191,36,0.35)] sm:h-28 sm:w-28">
+          <div className="h-24 w-24 overflow-hidden border-2 border-amber-400/70 bg-zinc-900 shadow-2xl sm:h-28 sm:w-28">
             <img
               src={winnerPortrait}
               alt={summary?.winnerName ?? "Winner"}
-              className="h-full w-full object-cover object-top"
+              className="h-full w-full scale-[1.32] object-cover object-[50%_14%]"
             />
           </div>
         )}
@@ -121,16 +121,16 @@ export function ResultsOverlay() {
 
         {/* Online Rematch Fighter & Stage Switcher */}
         {isOnline && bothPresentAndConnected && (
-          <div className="w-full rounded-xl border border-emerald-400/30 bg-zinc-900/80 p-3.5 text-left">
+          <div className="w-full border border-amber-500/30 bg-zinc-900/85 p-3.5 text-left">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-              <span className="text-[11px] font-black uppercase tracking-[0.22em] text-emerald-300">
+              <span className="text-[11px] font-black uppercase tracking-[0.22em] text-amber-300">
                 Swap Fighter for Rematch
               </span>
               <span className="text-[11px] font-bold text-zinc-300">
                 {opponentPlayer?.name ?? "Opponent"}:{" "}
-                <strong className="text-sky-300">{opponentNextChar?.name ?? "Picking"}</strong>
+                <strong className="text-stone-100">{opponentNextChar?.name ?? "Picking"}</strong>
                 {opponentRematchReady ? (
-                  <span className="ml-1.5 rounded bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black uppercase text-emerald-300">
+                  <span className="ml-1.5 bg-amber-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-zinc-950">
                     Ready
                   </span>
                 ) : null}
@@ -146,19 +146,21 @@ export function ResultsOverlay() {
                     key={char.id}
                     type="button"
                     onClick={() => handleRematchFighterPick(char.id)}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
+                    className={`flex cursor-pointer items-center gap-2 border px-2.5 py-1.5 text-left transition ${
                       selected
-                        ? "border-emerald-400 bg-emerald-500/20 shadow-[0_0_12px_rgba(16,185,129,0.25)]"
-                        : "border-zinc-700/80 bg-zinc-950/75 hover:border-zinc-500"
+                        ? "border-amber-400 bg-zinc-800/95"
+                        : "border-zinc-700/80 bg-zinc-950/80 hover:border-zinc-500"
                     }`}
                   >
-                    {portrait && (
-                      <img
-                        src={portrait}
-                        alt={char.name}
-                        className="h-9 w-9 rounded object-cover object-top"
-                      />
-                    )}
+                    <div className="h-9 w-9 shrink-0 overflow-hidden border border-zinc-700 bg-zinc-950">
+                      {portrait && (
+                        <img
+                          src={portrait}
+                          alt={char.name}
+                          className="h-full w-full scale-[1.35] object-cover object-[50%_14%]"
+                        />
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <div className="truncate text-xs font-black uppercase text-white">
                         {char.name}
@@ -214,7 +216,7 @@ export function ResultsOverlay() {
                 type="button"
                 disabled={!bothPresentAndConnected || myRematchReady}
                 onClick={() => onlineClient.requestRematch()}
-                className="min-h-11 cursor-pointer rounded-lg border-2 border-emerald-300 bg-gradient-to-r from-emerald-500 to-teal-400 px-7 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:scale-[1.03] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 cursor-pointer border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-7 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {myRematchReady
                   ? "Waiting for Opponent..."

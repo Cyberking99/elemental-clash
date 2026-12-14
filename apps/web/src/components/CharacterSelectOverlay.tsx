@@ -62,21 +62,21 @@ function FighterFaceOffPanel({
 
   return (
     <div
-      className={`relative flex items-center gap-3.5 overflow-hidden rounded-xl border bg-gradient-to-b bg-zinc-950/65 p-3.5 backdrop-blur-sm ${ELEMENT_AURA[character.element]} ${
+      className={`relative flex items-center gap-3.5 overflow-hidden border bg-gradient-to-b bg-zinc-950/78 p-3.5 shadow-2xl ${ELEMENT_AURA[character.element]} ${
         alignRight ? "flex-row-reverse text-right" : "text-left"
       }`}
     >
-      {/* Towering Face-Off Portrait (mirrored for P2 so fighters stare each other down) */}
+      {/* Towering Face-Off Portrait (tightly cropped heroic bust, mirrored for P2) */}
       <div className="relative shrink-0">
         <div
-          className="h-32 w-28 sm:h-40 sm:w-36 overflow-hidden rounded-lg border border-amber-500/35 bg-gradient-to-t from-black/90 via-zinc-900/75 to-zinc-950/75 shadow-2xl"
+          className="h-32 w-28 sm:h-40 sm:w-36 overflow-hidden border border-amber-500/35 bg-gradient-to-t from-black/90 via-zinc-900/75 to-zinc-950/75 shadow-2xl"
         >
           {portraitUrl && (
             <img
               src={portraitUrl}
               alt={character.name}
-              className={`h-full w-full object-cover object-top transition duration-200 ${
-                alignRight ? "-scale-x-100" : ""
+              className={`h-full w-full scale-[1.32] object-cover object-[50%_14%] transition duration-200 ${
+                alignRight ? "-scale-x-[1.32]" : ""
               }`}
             />
           )}
@@ -285,7 +285,7 @@ export function CharacterSelectOverlay() {
               VS
             </span>
           </div>
-          <div className="mt-1 rounded border border-amber-400/40 bg-zinc-950/75 px-3 py-1 text-center backdrop-blur-sm">
+          <div className="mt-1 border border-amber-400/40 bg-zinc-950/85 px-3 py-1 text-center">
             <div className="text-[9px] font-bold uppercase tracking-[0.26em] text-amber-400/90">
               Arena
             </div>
@@ -324,16 +324,18 @@ export function CharacterSelectOverlay() {
             return (
               <div
                 key={char.id}
-                className={`relative overflow-hidden rounded-lg border-2 bg-zinc-950/90 transition ${activeRing}`}
+                className={`relative overflow-hidden border-2 bg-zinc-950/90 transition ${activeRing}`}
               >
                 <div className="relative flex items-center gap-3 p-2.5">
-                  {portraitUrl && (
-                    <img
-                      src={portraitUrl}
-                      alt={char.name}
-                      className="h-16 w-16 shrink-0 rounded border border-zinc-800 bg-zinc-900 object-cover object-top"
-                    />
-                  )}
+                  <div className="h-16 w-16 shrink-0 overflow-hidden border border-zinc-800 bg-zinc-900">
+                    {portraitUrl && (
+                      <img
+                        src={portraitUrl}
+                        alt={char.name}
+                        className="h-full w-full scale-[1.34] object-cover object-[50%_14%]"
+                      />
+                    )}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-black uppercase tracking-wider text-white">
                       {char.name}

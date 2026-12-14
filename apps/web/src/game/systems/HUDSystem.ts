@@ -30,6 +30,9 @@ const ELEMENT_HUD_THEMES: Record<ElementType, ElementHudTheme> = {
  * health, trailing damage, energy, timer, round pips, and callout banners never touch React.
  */
 export class HUDSystem {
+  private readonly scene: Phaser.Scene;
+  private readonly hudRoot: Phaser.GameObjects.Container;
+  private readonly handleResize: () => void;
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly bannerGraphics: Phaser.GameObjects.Graphics;
   private readonly p1NameText: Phaser.GameObjects.Text;
@@ -71,8 +74,10 @@ export class HUDSystem {
     initialWorld: ArenaWorldState,
     p2LabelTag: string = "P2",
   ) {
-    this.graphics = scene.add.graphics().setDepth(500).setScrollFactor(0);
-    this.bannerGraphics = scene.add.graphics().setDepth(515).setScrollFactor(0);
+    this.scene = scene;
+    this.hudRoot = scene.add.container(0, 0).setDepth(500).setScrollFactor(0);
+    this.graphics = scene.add.graphics();
+    this.bannerGraphics = scene.add.graphics();
     const [p1, p2] = initialWorld.fighters;
     this.p1TrailHealth = p1.maxHealth;
     this.p2TrailHealth = p2.maxHealth;
@@ -83,17 +88,19 @@ export class HUDSystem {
     const leftStartX = this.centerX - this.centerGap - this.barWidth;
     const rightEndX = this.centerX + this.centerGap + this.barWidth;
 
-    this.p1NameText = scene.add
-      .text(leftStartX, this.barTopY - 30, `P1 · ${p1.name.toUpperCase()}  [${p1.element.toUpperCase()}]`, {
+    this.p1NameText = scene.add.text(
+      leftStartX,
+      this.barTopY - 30,
+      `P1 · ${p1.name.toUpperCase()}  [${p1.element.toUpperCase()}]`,
+      {
         fontFamily: "system-ui, sans-serif",
         fontSize: "20px",
         fontStyle: "bold",
         color: p1Theme.labelColor,
         stroke: "#020617",
         strokeThickness: 4,
-      })
-      .setDepth(510)
-      .setScrollFactor(0);
+      },
+    );
 
     this.p2NameText = scene.add
       .text(
@@ -109,9 +116,7 @@ export class HUDSystem {
           strokeThickness: 4,
         },
       )
-      .setOrigin(1, 0)
-      .setDepth(510)
-      .setScrollFactor(0);
+      .setOrigin(1, 0);
 
     this.p1HpText = scene.add
       .text(leftStartX + this.barWidth - 10, this.barTopY + 5, `${p1.health}`, {
@@ -122,33 +127,30 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 3,
       })
-      .setOrigin(1, 0)
-      .setDepth(510)
-      .setScrollFactor(0);
+      .setOrigin(1, 0);
 
-    this.p2HpText = scene.add
-      .text(this.centerX + this.centerGap + 10, this.barTopY + 5, `${p2.health}`, {
+    this.p2HpText = scene.add.text(
+      this.centerX + this.centerGap + 10,
+      this.barTopY + 5,
+      `${p2.health}`,
+      {
         fontFamily: "ui-monospace, SFMono-Regular, monospace",
         fontSize: "18px",
         fontStyle: "bold",
         color: "#ffffff",
         stroke: "#020617",
         strokeThickness: 3,
-      })
-      .setDepth(510)
-      .setScrollFactor(0);
+      },
+    );
 
-    this.p1EnergyText = scene.add
-      .text(leftStartX, this.barTopY + this.barHeight + 28, "ENERGY 0", {
-        fontFamily: "ui-monospace, SFMono-Regular, monospace",
-        fontSize: "13px",
-        fontStyle: "bold",
-        color: p1Theme.labelColor,
-        stroke: "#020617",
-        strokeThickness: 3,
-      })
-      .setDepth(510)
-      .setScrollFactor(0);
+    this.p1EnergyText = scene.add.text(leftStartX, this.barTopY + this.barHeight + 28, "ENERGY 0", {
+      fontFamily: "ui-monospace, SFMono-Regular, monospace",
+      fontSize: "13px",
+      fontStyle: "bold",
+      color: p1Theme.labelColor,
+      stroke: "#020617",
+      strokeThickness: 3,
+    });
 
     this.p2EnergyText = scene.add
       .text(rightEndX, this.barTopY + this.barHeight + 28, "0 ENERGY", {
@@ -159,9 +161,7 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 3,
       })
-      .setOrigin(1, 0)
-      .setDepth(510)
-      .setScrollFactor(0);
+      .setOrigin(1, 0);
 
     this.timerText = scene.add
       .text(this.centerX, this.barTopY + this.barHeight / 2 - 2, "99", {
@@ -172,9 +172,7 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 6,
       })
-      .setOrigin(0.5)
-      .setDepth(510)
-      .setScrollFactor(0);
+      .setOrigin(0.5);
 
     this.roundTagText = scene.add
       .text(this.centerX, this.barTopY + 52, "ROUND 1", {
@@ -186,9 +184,7 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 3,
       })
-      .setOrigin(0.5)
-      .setDepth(510)
-      .setScrollFactor(0);
+      .setOrigin(0.5);
 
     this.p1ComboText = scene.add
       .text(leftStartX, this.barTopY + 115, "", {
@@ -199,8 +195,6 @@ export class HUDSystem {
         stroke: "#020617",
         strokeThickness: 6,
       })
-      .setDepth(510)
-      .setScrollFactor(0)
       .setAlpha(0);
 
     this.p2ComboText = scene.add
@@ -213,8 +207,6 @@ export class HUDSystem {
         strokeThickness: 6,
       })
       .setOrigin(1, 0)
-      .setDepth(510)
-      .setScrollFactor(0)
       .setAlpha(0);
 
     this.centerBannerText = scene.add
@@ -227,8 +219,6 @@ export class HUDSystem {
         strokeThickness: 12,
       })
       .setOrigin(0.5)
-      .setDepth(520)
-      .setScrollFactor(0)
       .setAlpha(0);
 
     this.centerSubBannerText = scene.add
@@ -242,9 +232,30 @@ export class HUDSystem {
         letterSpacing: 4,
       })
       .setOrigin(0.5)
-      .setDepth(520)
-      .setScrollFactor(0)
       .setAlpha(0);
+
+    this.hudRoot.add([
+      this.graphics,
+      this.p1NameText,
+      this.p2NameText,
+      this.p1HpText,
+      this.p2HpText,
+      this.p1EnergyText,
+      this.p2EnergyText,
+      this.timerText,
+      this.roundTagText,
+      this.p1ComboText,
+      this.p2ComboText,
+      this.bannerGraphics,
+      this.centerBannerText,
+      this.centerSubBannerText,
+    ]);
+
+    this.handleResize = () => {
+      this.hudRoot.setPosition((this.scene.scale.width - GAME_DESIGN_WIDTH) / 2, 0);
+    };
+    this.handleResize();
+    this.scene.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize);
   }
 
   reset(world: ArenaWorldState): void {
@@ -322,20 +333,8 @@ export class HUDSystem {
   }
 
   destroy(): void {
-    this.graphics.destroy();
-    this.bannerGraphics.destroy();
-    this.p1NameText.destroy();
-    this.p2NameText.destroy();
-    this.p1HpText.destroy();
-    this.p2HpText.destroy();
-    this.p1EnergyText.destroy();
-    this.p2EnergyText.destroy();
-    this.timerText.destroy();
-    this.roundTagText.destroy();
-    this.p1ComboText.destroy();
-    this.p2ComboText.destroy();
-    this.centerBannerText.destroy();
-    this.centerSubBannerText.destroy();
+    this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize);
+    this.hudRoot.destroy(true);
   }
 
   private updateCenterBanner(world: ArenaWorldState, deltaMs: number): void {
@@ -434,12 +433,12 @@ export class HUDSystem {
 
     // Cinematic full-width translucent arcade ribbon with glowing elemental accent edges
     this.bannerGraphics.fillStyle(0x020617, 0.72 * alpha);
-    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, ribbonHeight);
+    this.bannerGraphics.fillRect(-1600, ribbonTop, GAME_DESIGN_WIDTH + 3200, ribbonHeight);
     this.bannerGraphics.fillStyle(accentColor, 0.14 * alpha);
-    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, ribbonHeight);
+    this.bannerGraphics.fillRect(-1600, ribbonTop, GAME_DESIGN_WIDTH + 3200, ribbonHeight);
     this.bannerGraphics.fillStyle(accentColor, 0.92 * alpha);
-    this.bannerGraphics.fillRect(0, ribbonTop, GAME_DESIGN_WIDTH, 4);
-    this.bannerGraphics.fillRect(0, ribbonTop + ribbonHeight - 4, GAME_DESIGN_WIDTH, 4);
+    this.bannerGraphics.fillRect(-1600, ribbonTop, GAME_DESIGN_WIDTH + 3200, 4);
+    this.bannerGraphics.fillRect(-1600, ribbonTop + ribbonHeight - 4, GAME_DESIGN_WIDTH + 3200, 4);
 
     // Subtle glowing center diamond flare behind headline
     this.bannerGraphics.fillStyle(accentColor, 0.16 * alpha);

@@ -3,6 +3,7 @@ import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
 import { getArenaStage, type StageId } from "../rendering/stages.js";
+import { attachCenteredDesignCamera, fitCoverBackdrop } from "../rendering/viewport.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 export class CharacterSelectScene extends Phaser.Scene {
@@ -19,6 +20,7 @@ export class CharacterSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    attachCenteredDesignCamera(this);
     const { audioMuted, audioVolume, selectedStage } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("menu");
@@ -61,14 +63,13 @@ export class CharacterSelectScene extends Phaser.Scene {
     const stage = getArenaStage(stageId);
 
     if (this.textures.exists(stage.bgTextureKey)) {
-      const bg = this.add
-        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey)
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      const bg = this.add.image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey);
+      fitCoverBackdrop(this, bg, 1.04);
       this.stageLayer.add(bg);
     } else {
       const fallback = this.add.graphics();
       fallback.fillGradientStyle(0x070b14, 0x0b1224, 0x17142b, 0x0c1726, 1);
-      fallback.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      fallback.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
       this.stageLayer.add(fallback);
     }
 
@@ -99,9 +100,9 @@ export class CharacterSelectScene extends Phaser.Scene {
     // Very light edge-only vignette so the center arena scenery stays bright and unmistakable
     const vignette = this.add.graphics();
     vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0.45, 0.45, 0, 0);
-    vignette.fillRect(0, 0, GAME_DESIGN_WIDTH, 220);
+    vignette.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, 1220);
     vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0, 0, 0.65, 0.65);
-    vignette.fillRect(0, GAME_DESIGN_HEIGHT - 280, GAME_DESIGN_WIDTH, 280);
+    vignette.fillRect(-1600, GAME_DESIGN_HEIGHT - 280, GAME_DESIGN_WIDTH + 3200, 1280);
     this.stageLayer.add(vignette);
 
     if (animate) {

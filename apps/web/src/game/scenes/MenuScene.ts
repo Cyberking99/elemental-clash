@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
 import { gameBridge } from "../bridge.js";
+import { attachCenteredDesignCamera, fitCoverBackdrop } from "../rendering/viewport.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 interface AmbientOrb {
@@ -25,6 +26,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    attachCenteredDesignCamera(this);
     const { audioMuted, audioVolume } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("menu");
@@ -80,20 +82,20 @@ export class MenuScene extends Phaser.Scene {
 
   private drawBackdrop(): void {
     if (this.textures.exists("arena-sanctuary-bg")) {
-      this.add
+      const bg = this.add
         .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, "arena-sanctuary-bg")
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT)
         .setTint(0xcbd5e1);
+      fitCoverBackdrop(this, bg, 1.04);
 
       const scrim = this.add.graphics();
       scrim.fillGradientStyle(0x020617, 0x020617, 0x090d1a, 0x020617, 0.66, 0.66, 0.56, 0.72);
-      scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      scrim.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
       return;
     }
 
     const bg = this.add.graphics();
     bg.fillGradientStyle(0x090d1a, 0x0b1224, 0x1e1326, 0x0f172a, 1);
-    bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    bg.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
 
     // Distant mountain silhouettes for 2.5D atmosphere
     const mountains = this.add.graphics();

@@ -9,6 +9,7 @@ import {
   type FighterSpriteManifest,
 } from "../rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST } from "../rendering/stages.js";
+import { attachCenteredDesignCamera } from "../rendering/viewport.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 export class PreloadScene extends Phaser.Scene {
@@ -17,6 +18,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    attachCenteredDesignCamera(this);
     gameBridge.emit("scene-changed", { scene: "PreloadScene" });
     getSharedAudio().preloadAssets();
 

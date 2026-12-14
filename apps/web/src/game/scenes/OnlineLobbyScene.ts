@@ -4,6 +4,7 @@ import { useAppStore } from "../../app/store.js";
 import { onlineClient } from "../../net/onlineClient.js";
 import { gameBridge } from "../bridge.js";
 import { getArenaStage } from "../rendering/stages.js";
+import { attachCenteredDesignCamera, fitCoverBackdrop } from "../rendering/viewport.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 export class OnlineLobbyScene extends Phaser.Scene {
@@ -20,6 +21,7 @@ export class OnlineLobbyScene extends Phaser.Scene {
   }
 
   create(): void {
+    attachCenteredDesignCamera(this);
     const { audioMuted, audioVolume, selectedStage } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("menu");
@@ -73,15 +75,14 @@ export class OnlineLobbyScene extends Phaser.Scene {
 
     const stage = getArenaStage(stageId);
     if (this.textures.exists(stage.bgTextureKey)) {
-      const bg = this.add
-        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey)
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      const bg = this.add.image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey);
+      fitCoverBackdrop(this, bg, 1.04);
       this.stageLayer.add(bg);
     }
 
     const vignette = this.add.graphics();
     vignette.fillGradientStyle(0x020617, 0x020617, 0x020617, 0x020617, 0.58, 0.58, 0.72, 0.8);
-    vignette.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    vignette.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
     this.stageLayer.add(vignette);
   }
 

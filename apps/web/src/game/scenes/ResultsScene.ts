@@ -4,6 +4,7 @@ import { useAppStore } from "../../app/store.js";
 import { onlineClient } from "../../net/onlineClient.js";
 import { gameBridge } from "../bridge.js";
 import { getArenaStage } from "../rendering/stages.js";
+import { attachCenteredDesignCamera, fitCoverBackdrop } from "../rendering/viewport.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
 
 const ELEMENT_GLOW: Record<ElementType, number> = {
@@ -27,6 +28,7 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(): void {
+    attachCenteredDesignCamera(this);
     const { matchSummary: summary, selectedStage, audioMuted, audioVolume } = useAppStore.getState();
     const audio = getSharedAudio({ muted: audioMuted, volume: audioVolume });
     audio.startMusic("victory");
@@ -35,16 +37,15 @@ export class ResultsScene extends Phaser.Scene {
     const glow = summary ? ELEMENT_GLOW[summary.winnerElement] : 0xf59e0b;
 
     if (this.textures.exists(stage.bgTextureKey)) {
-      this.add
-        .image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey)
-        .setDisplaySize(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      const bg = this.add.image(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2, stage.bgTextureKey);
+      fitCoverBackdrop(this, bg, 1.04);
       const scrim = this.add.graphics();
       scrim.fillGradientStyle(0x020617, 0x020617, 0x070b14, 0x020617, 0.45, 0.45, 0.55, 0.65);
-      scrim.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      scrim.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
     } else {
       const bg = this.add.graphics();
       bg.fillGradientStyle(0x070b14, 0x090f20, 0x111827, 0x090d1a, 1);
-      bg.fillRect(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+      bg.fillRect(-1600, -1000, GAME_DESIGN_WIDTH + 3200, GAME_DESIGN_HEIGHT + 2000);
     }
 
     const halo = this.add.graphics();

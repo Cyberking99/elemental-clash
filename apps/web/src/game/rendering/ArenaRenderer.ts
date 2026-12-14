@@ -6,6 +6,7 @@ import {
   type StageId,
   type StagePropSpec,
 } from "./stages.js";
+import { fitCoverBackdrop } from "./viewport.js";
 
 interface AmbientMote {
   readonly shape: Phaser.GameObjects.Arc;
@@ -53,16 +54,6 @@ export class ArenaRenderer {
     // Layer 4: Stage-specific Meshy 3D Elemental Props anchored at courtyard boundaries
     this.renderShrineProps(groundY, leftBound, rightBound);
 
-    // Layer 5: Foreground 2.5D framing silhouettes (faster parallax > 1.0 for crisp depth)
-    const foreground = this.scene.add.graphics().setDepth(350).setScrollFactor(1.16, 1.0);
-    foreground.fillStyle(0x020617, 0.72);
-    foreground.fillRoundedRect(-56, height - 195, 112, 230, 14);
-    foreground.fillRoundedRect(width - 56, height - 195, 112, 230, 14);
-    foreground.lineStyle(2, this.stage.foregroundLeftAccent, 0.28);
-    foreground.strokeRoundedRect(-56, height - 195, 112, 230, 14);
-    foreground.lineStyle(2, this.stage.foregroundRightAccent, 0.28);
-    foreground.strokeRoundedRect(width - 56, height - 195, 112, 230, 14);
-
     this.spawnAmbientMotes(groundY, leftBound, rightBound);
   }
 
@@ -101,11 +92,11 @@ export class ArenaRenderer {
     leftBound: number,
     rightBound: number,
   ): void {
-    // Full-bleed painted 2.5D stage locked to world floor (zero foot sliding!)
-    this.scene.add
+    // Full-bleed painted 2.5D stage locked to world floor (scales cleanly to fill expanded viewports)
+    const bgImage = this.scene.add
       .image(width / 2, height / 2, this.stage.bgTextureKey)
-      .setDisplaySize(width * 1.05, height * 1.05)
       .setDepth(0);
+    fitCoverBackdrop(this.scene, bgImage, 1.12);
 
     // Subtle atmospheric contrast glaze so fighters pop cleanly in the foreground
     const atmosphere = this.scene.add.graphics().setDepth(8);
@@ -119,7 +110,7 @@ export class ArenaRenderer {
       0.08,
       0.08,
     );
-    atmosphere.fillRect(-100, -80, width + 200, groundY - 40);
+    atmosphere.fillRect(-1600, -1000, width + 3200, groundY + 960);
 
     // Subtle parallax mist drifting across the distant valley
     const valleyMist = this.scene.add

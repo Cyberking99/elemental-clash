@@ -3,14 +3,37 @@ import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from "@elemental-clash/shared";
 import type { ArenaWorldState, CombatEvent } from "@elemental-clash/game-core";
 
 export class CameraSystem {
+  private readonly scene: Phaser.Scene;
   private readonly camera: Phaser.Cameras.Scene2D.Camera;
+  private readonly handleResize: () => void;
 
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.camera = scene.cameras.main;
-    this.camera.setBounds(0, 0, GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT);
+    this.handleResize = () => {
+      this.syncBounds();
+    };
+    this.syncBounds();
+    this.camera.centerOn(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2);
+    this.scene.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+    this.scene.events.once(Phaser.Scenes.Events.DESTROY, () => this.destroy());
+  }
+
+  private syncBounds(): void {
+    const viewW = Math.max(GAME_DESIGN_WIDTH, this.scene.scale.width);
+    const viewH = Math.max(GAME_DESIGN_HEIGHT, this.scene.scale.height);
+    const padX = (viewW - GAME_DESIGN_WIDTH) / 2;
+    const padY = (viewH - GAME_DESIGN_HEIGHT) / 2;
+    this.camera.setBounds(-padX, -padY, viewW, viewH);
+  }
+
+  destroy(): void {
+    this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize);
   }
 
   reset(): void {
+    this.syncBounds();
     this.camera.setZoom(1);
     this.camera.centerOn(GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2);
   }
@@ -49,8 +72,8 @@ export class CameraSystem {
     const nextZoom = Phaser.Math.Linear(this.camera.zoom, targetZoom, lerp);
     this.camera.setZoom(nextZoom);
 
-    const currentCenterX = this.camera.scrollX + GAME_DESIGN_WIDTH / 2;
-    const currentCenterY = this.camera.scrollY + GAME_DESIGN_HEIGHT / 2;
+    const currentCenterX = this.camera.scrollX + this.camera.width / 2;
+    const currentCenterY = this.camera.scrollY + this.camera.height / 2;
 
     this.camera.centerOn(
       Phaser.Math.Linear(currentCenterX, desiredCenterX, lerp),

@@ -16,7 +16,7 @@ export function createPhaserConfig(parent: HTMLElement): Phaser.Types.Core.GameC
     height: GAME_DESIGN_HEIGHT,
     backgroundColor: "#070b14",
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: GAME_DESIGN_WIDTH,
       height: GAME_DESIGN_HEIGHT,

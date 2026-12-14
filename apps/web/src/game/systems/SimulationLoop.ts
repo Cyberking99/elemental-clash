@@ -22,6 +22,7 @@ export interface CpuOpponentConfig {
 export interface SimulationStepResult {
   readonly world: ArenaWorldState;
   readonly events: readonly CombatEvent[];
+  readonly ticksStepped: number;
 }
 
 export class SimulationLoop {
@@ -44,9 +45,11 @@ export class SimulationLoop {
     return this.world;
   }
 
-  replaceWorld(world: ArenaWorldState): void {
+  replaceWorld(world: ArenaWorldState, preserveAccumulator = false): void {
     this.world = world;
-    this.accumulator = 0;
+    if (!preserveAccumulator) {
+      this.accumulator = 0;
+    }
   }
 
   reset(): ArenaWorldState {
@@ -60,6 +63,7 @@ export class SimulationLoop {
     this.accumulator += clampedSeconds;
 
     const frameEvents: CombatEvent[] = [];
+    let ticksStepped = 0;
 
     while (this.accumulator >= FIXED_DT) {
       const effectiveInputs: ArenaInputs = this.cpuOpponent
@@ -80,11 +84,13 @@ export class SimulationLoop {
         frameEvents.push(...this.world.events);
       }
       this.accumulator -= FIXED_DT;
+      ticksStepped += 1;
     }
 
     return {
       world: this.world,
       events: frameEvents,
+      ticksStepped,
     };
   }
 }

@@ -61,6 +61,19 @@ export class HUDSystem {
   private lastBannerHeadline = "";
   private bannerPopMs = 0;
 
+  // Dirty-check caches so Phaser Text canvas textures & bar Graphics never re-upload unchanged frames
+  private lastBarsSig = "";
+  private lastP1HpLabel = "";
+  private lastP2HpLabel = "";
+  private lastP1EnergyLabel = "";
+  private lastP2EnergyLabel = "";
+  private lastTimerLabel = "";
+  private lastTimerColor = "";
+  private lastRoundLabel = "";
+  private lastBannerTextRendered = "";
+  private lastBannerColorRendered = "";
+  private lastSubBannerRendered = "";
+
   private readonly barWidth = 680;
   private readonly barHeight = 32;
   private readonly energyWidth = 460;
@@ -268,6 +281,17 @@ export class HUDSystem {
     this.ultimateBannerMs = 0;
     this.lastBannerHeadline = "";
     this.bannerPopMs = 0;
+    this.lastBarsSig = "";
+    this.lastP1HpLabel = "";
+    this.lastP2HpLabel = "";
+    this.lastP1EnergyLabel = "";
+    this.lastP2EnergyLabel = "";
+    this.lastTimerLabel = "";
+    this.lastTimerColor = "";
+    this.lastRoundLabel = "";
+    this.lastBannerTextRendered = "";
+    this.lastBannerColorRendered = "";
+    this.lastSubBannerRendered = "";
     this.bannerGraphics.clear();
     this.p1ComboText.setAlpha(0);
     this.p2ComboText.setAlpha(0);
@@ -303,30 +327,62 @@ export class HUDSystem {
         ? Math.max(p2.health, this.p2TrailHealth - trailRate)
         : p2.health;
 
-    this.drawBarsAndPips(world);
+    const barsSig = `${p1.health}|${Math.round(this.p1TrailHealth * 2)}|${p1.energy}|${p2.health}|${Math.round(this.p2TrailHealth * 2)}|${p2.energy}|${world.roundsWon.p1}|${world.roundsWon.p2}|${world.winnerSlot ?? ""}`;
+    if (barsSig !== this.lastBarsSig) {
+      this.lastBarsSig = barsSig;
+      this.drawBarsAndPips(world);
+    }
 
-    this.p1HpText.setText(`${p1.health}`);
-    this.p2HpText.setText(`${p2.health}`);
+    const p1HpLabel = `${p1.health}`;
+    if (p1HpLabel !== this.lastP1HpLabel) {
+      this.lastP1HpLabel = p1HpLabel;
+      this.p1HpText.setText(p1HpLabel);
+    }
 
-    this.p1EnergyText.setText(
+    const p2HpLabel = `${p2.health}`;
+    if (p2HpLabel !== this.lastP2HpLabel) {
+      this.lastP2HpLabel = p2HpLabel;
+      this.p2HpText.setText(p2HpLabel);
+    }
+
+    const p1EnergyLabel =
       p1.energy >= 100
         ? "ENERGY 100 · ★ ULTIMATE READY ★"
         : p1.energy >= 20
           ? `ENERGY ${p1.energy} · SPECIAL READY`
-          : `ENERGY ${p1.energy}`,
-    );
-    this.p2EnergyText.setText(
+          : `ENERGY ${p1.energy}`;
+    if (p1EnergyLabel !== this.lastP1EnergyLabel) {
+      this.lastP1EnergyLabel = p1EnergyLabel;
+      this.p1EnergyText.setText(p1EnergyLabel);
+    }
+
+    const p2EnergyLabel =
       p2.energy >= 100
         ? "★ ULTIMATE READY ★ · 100 ENERGY"
         : p2.energy >= 20
           ? `SPECIAL READY · ${p2.energy} ENERGY`
-          : `${p2.energy} ENERGY`,
-    );
+          : `${p2.energy} ENERGY`;
+    if (p2EnergyLabel !== this.lastP2EnergyLabel) {
+      this.lastP2EnergyLabel = p2EnergyLabel;
+      this.p2EnergyText.setText(p2EnergyLabel);
+    }
 
     const seconds = getRoundTimerSeconds(world);
-    this.timerText.setText(String(seconds).padStart(2, "0"));
-    this.timerText.setColor(seconds <= 15 && world.roundPhase === "FIGHTING" ? "#f87171" : "#f8fafc");
-    this.roundTagText.setText(`ROUND ${world.roundNumber}`);
+    const timerLabel = String(seconds).padStart(2, "0");
+    if (timerLabel !== this.lastTimerLabel) {
+      this.lastTimerLabel = timerLabel;
+      this.timerText.setText(timerLabel);
+    }
+    const timerColor = seconds <= 15 && world.roundPhase === "FIGHTING" ? "#f87171" : "#f8fafc";
+    if (timerColor !== this.lastTimerColor) {
+      this.lastTimerColor = timerColor;
+      this.timerText.setColor(timerColor);
+    }
+    const roundLabel = `ROUND ${world.roundNumber}`;
+    if (roundLabel !== this.lastRoundLabel) {
+      this.lastRoundLabel = roundLabel;
+      this.roundTagText.setText(roundLabel);
+    }
 
     this.updateComboLabel(this.p1ComboText, this.combos.p1, deltaMs);
     this.updateComboLabel(this.p2ComboText, this.combos.p2, deltaMs);
@@ -445,13 +501,22 @@ export class HUDSystem {
     this.bannerGraphics.fillStyle(accentColor, 0.16 * alpha);
     this.bannerGraphics.fillEllipse(this.centerX, ribbonCenterY, 560, ribbonHeight * 0.9);
 
-    this.centerBannerText.setText(headline);
-    this.centerBannerText.setColor(headlineColor);
+    if (headline !== this.lastBannerTextRendered) {
+      this.lastBannerTextRendered = headline;
+      this.centerBannerText.setText(headline);
+    }
+    if (headlineColor !== this.lastBannerColorRendered) {
+      this.lastBannerColorRendered = headlineColor;
+      this.centerBannerText.setColor(headlineColor);
+    }
     this.centerBannerText.setScale(punchScale);
     this.centerBannerText.setAlpha(alpha);
 
     if (subline) {
-      this.centerSubBannerText.setText(subline);
+      if (subline !== this.lastSubBannerRendered) {
+        this.lastSubBannerRendered = subline;
+        this.centerSubBannerText.setText(subline);
+      }
       this.centerSubBannerText.setAlpha(alpha * 0.95);
     } else {
       this.centerSubBannerText.setAlpha(0);
@@ -612,7 +677,10 @@ export class HUDSystem {
     }
 
     combo.timerMs = Math.max(0, combo.timerMs - deltaMs);
-    text.setText(`${combo.count} HIT COMBO!`);
+    const label = `${combo.count} HIT COMBO!`;
+    if (text.text !== label) {
+      text.setText(label);
+    }
     const fade = Math.min(1, combo.timerMs / 350);
     text.setAlpha(fade);
   }

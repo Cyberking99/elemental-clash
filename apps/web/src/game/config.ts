@@ -24,6 +24,10 @@ export function createPhaserConfig(parent: HTMLElement): Phaser.Types.Core.GameC
     render: {
       antialias: true,
       pixelArt: false,
+      powerPreference: "high-performance",
+    },
+    fps: {
+      smoothStep: true,
     },
     scene: [
       BootScene,

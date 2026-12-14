@@ -77,6 +77,8 @@ export type ServerWireMessage<TWorld = unknown, TEvent = unknown> =
       readonly world: TWorld;
       readonly events: readonly TEvent[];
       readonly serverTime: number;
+      readonly lastSeq?: Record<PlayerSlot, number>;
+      readonly inputs?: Record<PlayerSlot, NetPlayerInput>;
     }
   | {
       readonly type: "opponent-left";

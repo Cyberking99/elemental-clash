@@ -7,6 +7,7 @@ import {
   type StagePropSpec,
 } from "./stages.js";
 import { fitCoverBackdrop } from "./viewport.js";
+import { isTouchMobileDevice } from "../../platform/mobileDisplay.js";
 
 interface AmbientMote {
   readonly shape: Phaser.GameObjects.Arc;
@@ -225,7 +226,8 @@ export class ArenaRenderer {
     const leftPalette = this.stage.leftMoteColors;
     const rightPalette = this.stage.rightMoteColors;
 
-    for (let i = 0; i < 24; i += 1) {
+    const moteCount = isTouchMobileDevice() ? 12 : 24;
+    for (let i = 0; i < moteCount; i += 1) {
       const isLeft = i % 2 === 0;
       const isPropSpark = i < 10;
       const baseX = isPropSpark

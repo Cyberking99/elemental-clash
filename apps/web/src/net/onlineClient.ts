@@ -40,6 +40,8 @@ export interface ServerStateSnapshot {
   readonly world: ArenaWorldState;
   readonly events: readonly CombatEvent[];
   readonly serverTime: number;
+  readonly lastSeq?: Record<PlayerSlot, number>;
+  readonly inputs?: Record<PlayerSlot, NetPlayerInput>;
 }
 
 export const DEFAULT_DEPLOYED_MULTIPLAYER_URL =
@@ -256,12 +258,12 @@ export class OnlineMatchClient {
     });
   }
 
-  sendInput(input: NetPlayerInput): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+  sendInput(input: NetPlayerInput): number {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return this.inputSeq;
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    // Send immediately when any input changes, or keepalive every 140ms to minimize Free-tier WS msgs
-    if (inputsEqual(this.lastSentInput, input) && now - this.lastInputSentAt < 140) {
-      return;
+    // Send immediately when any input changes, or keepalive every 90ms so server ACK stays fresh
+    if (inputsEqual(this.lastSentInput, input) && now - this.lastInputSentAt < 90) {
+      return this.inputSeq;
     }
     this.lastSentInput = { ...input };
     this.lastInputSentAt = now;
@@ -271,6 +273,7 @@ export class OnlineMatchClient {
       seq: this.inputSeq,
       input,
     });
+    return this.inputSeq;
   }
 
   requestRematch(): void {
@@ -412,6 +415,8 @@ export class OnlineMatchClient {
               world: msg.world,
               events: msg.events,
               serverTime: msg.serverTime,
+              lastSeq: msg.lastSeq,
+              inputs: msg.inputs,
             });
           }
           break;

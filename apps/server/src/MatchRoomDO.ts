@@ -60,8 +60,12 @@ export class MatchRoomDO extends DurableObject<Env> {
     p1: EMPTY_PLAYER_INPUT,
     p2: EMPTY_PLAYER_INPUT,
   };
+  private lastSeq: Record<PlayerSlot, number> = { p1: 0, p2: 0 };
   private pendingEvents: CombatEvent[] = [];
   private lastBroadcastPhase: RoundPhase | null = null;
+  private lastBroadcastTick = -1;
+  private lastStepTimeMs = 0;
+  private simAccumulatorMs = 0;
   private simTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -216,6 +220,9 @@ export class MatchRoomDO extends DurableObject<Env> {
         ...this.latestInputs,
         [attachment.slot]: sanitizeInput(parsed.input),
       };
+      if (typeof parsed.seq === "number" && Number.isFinite(parsed.seq)) {
+        this.lastSeq[attachment.slot] = Math.max(this.lastSeq[attachment.slot], parsed.seq);
+      }
       return;
     }
 
@@ -300,6 +307,7 @@ export class MatchRoomDO extends DurableObject<Env> {
 
     this.updateMetaStatus("PLAYING");
     this.latestInputs = { p1: EMPTY_PLAYER_INPUT, p2: EMPTY_PLAYER_INPUT };
+    this.lastSeq = { p1: 0, p2: 0 };
     this.pendingEvents = [];
     this.world = createInitialArenaWorld({
       p1CharacterId: p1.characterId,
@@ -308,6 +316,9 @@ export class MatchRoomDO extends DurableObject<Env> {
       startInCountdown: true,
     });
     this.lastBroadcastPhase = this.world.roundPhase;
+    this.lastBroadcastTick = this.world.tick;
+    this.lastStepTimeMs = Date.now();
+    this.simAccumulatorMs = 0;
 
     console.log(
       JSON.stringify({
@@ -328,7 +339,7 @@ export class MatchRoomDO extends DurableObject<Env> {
 
     this.simTimer = setInterval(() => {
       this.stepSimulation(meta.roomCode);
-    }, 1000 / 60);
+    }, 16);
   }
 
   private stepSimulation(roomCode: string): void {
@@ -337,23 +348,52 @@ export class MatchRoomDO extends DurableObject<Env> {
       return;
     }
 
-    this.world = stepArenaWorld(this.world, this.latestInputs, FIXED_DT);
-    if (this.world.events.length > 0) {
-      this.pendingEvents.push(...this.world.events);
+    const now = Date.now();
+    const elapsedMs = Math.min(Math.max(0, now - this.lastStepTimeMs), 80);
+    this.lastStepTimeMs = now;
+    this.simAccumulatorMs += elapsedMs;
+
+    const fixedStepMs = FIXED_DT * 1000;
+    let stepped = 0;
+    while (
+      this.simAccumulatorMs >= fixedStepMs &&
+      stepped < 4 &&
+      this.world.roundPhase !== "MATCH_OVER"
+    ) {
+      this.world = stepArenaWorld(this.world, this.latestInputs, FIXED_DT);
+      if (this.world.events.length > 0) {
+        this.pendingEvents.push(...this.world.events);
+      }
+      this.simAccumulatorMs -= fixedStepMs;
+      stepped += 1;
+    }
+
+    if (stepped === 0) {
+      return;
     }
 
     const phaseChanged = this.world.roundPhase !== this.lastBroadcastPhase;
     const isMatchOver = this.world.roundPhase === "MATCH_OVER";
+    // Broadcast at 30 Hz (every 2 ticks) plus immediately on combat events or round phase changes
     const shouldBroadcast =
-      isMatchOver || phaseChanged || this.pendingEvents.length > 0 || this.world.tick % 3 === 0;
+      isMatchOver ||
+      phaseChanged ||
+      this.pendingEvents.length > 0 ||
+      this.world.tick - this.lastBroadcastTick >= 2;
 
     if (shouldBroadcast) {
       this.lastBroadcastPhase = this.world.roundPhase;
+      this.lastBroadcastTick = this.world.tick;
       this.broadcast({
         type: "state",
         world: this.world,
         events: this.pendingEvents,
-        serverTime: Date.now(),
+        serverTime: now,
+        lastSeq: { ...this.lastSeq },
+        inputs: {
+          p1: this.latestInputs.p1,
+          p2: this.latestInputs.p2,
+        },
       });
       this.pendingEvents = [];
     }

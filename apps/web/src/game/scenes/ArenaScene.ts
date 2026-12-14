@@ -16,6 +16,7 @@ import { InputSystem } from "../systems/InputSystem.js";
 import { SimulationLoop } from "../systems/SimulationLoop.js";
 import { useAppStore } from "../../app/store.js";
 import { onlineClient, type ServerStateSnapshot } from "../../net/onlineClient.js";
+import { OnlineReconciler } from "../../net/onlineReconciler.js";
 
 const RESULTS_TRANSITION_DELAY_MS = 2550;
 
@@ -42,6 +43,7 @@ export class ArenaScene extends Phaser.Scene {
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private paused = false;
   private isOnlineMode = false;
+  private readonly onlineReconciler = new OnlineReconciler();
   private pendingOnlineSnapshot: ServerStateSnapshot | null = null;
   private pendingOnlineEvents: CombatEvent[] = [];
   private announcedMatchEnd = false;
@@ -69,6 +71,7 @@ export class ArenaScene extends Phaser.Scene {
     } = useAppStore.getState();
     this.paused = false;
     this.isOnlineMode = gameMode === "online";
+    this.onlineReconciler.reset();
     this.pendingOnlineSnapshot = null;
     this.pendingOnlineEvents = [];
     this.announcedMatchEnd = false;
@@ -231,29 +234,52 @@ export class ArenaScene extends Phaser.Scene {
       const myInput: NetPlayerInput = this.paused
         ? EMPTY_PLAYER_INPUT
         : this.inputSystem.sampleInputs().p1;
-      onlineClient.sendInput(myInput);
+      const inputSeq = onlineClient.sendInput(myInput);
 
       if (this.pendingOnlineSnapshot) {
-        this.simulation.replaceWorld(this.pendingOnlineSnapshot.world);
-        world = this.pendingOnlineSnapshot.world;
+        const reconciled = this.onlineReconciler.reconcile(
+          this.pendingOnlineSnapshot,
+          mySlot,
+          this.simulation.getWorld(),
+        );
+        const isFighting = reconciled.roundPhase === "FIGHTING";
+        this.simulation.replaceWorld(reconciled, isFighting);
         this.pendingOnlineSnapshot = null;
         events = this.pendingOnlineEvents.splice(0);
+        if (isFighting) {
+          const oppInput = this.onlineReconciler.getOpponentPredictedInput(mySlot);
+          const predicted = this.simulation.step(delta, {
+            p1: mySlot === "p1" ? myInput : oppInput,
+            p2: mySlot === "p2" ? myInput : oppInput,
+          });
+          this.onlineReconciler.recordPredictedTicks(inputSeq, myInput, predicted.ticksStepped);
+          world = predicted.world;
+        } else {
+          world = reconciled;
+        }
       } else {
+        const oppInput = this.onlineReconciler.getOpponentPredictedInput(mySlot);
         const predicted = this.simulation.step(delta, {
-          p1: mySlot === "p1" ? myInput : EMPTY_PLAYER_INPUT,
-          p2: mySlot === "p2" ? myInput : EMPTY_PLAYER_INPUT,
+          p1: mySlot === "p1" ? myInput : oppInput,
+          p2: mySlot === "p2" ? myInput : oppInput,
         });
+        this.onlineReconciler.recordPredictedTicks(inputSeq, myInput, predicted.ticksStepped);
         world = predicted.world;
         // Authoritative combat events come strictly from server snapshots.
         events = [];
         canEmitMatchEnd = false;
       }
+      this.onlineReconciler.decayVisualOffsets(delta);
     } else {
       const inputs = this.inputSystem.sampleInputs();
       const stepped = this.simulation.step(delta, inputs);
       world = stepped.world;
       events = [...stepped.events];
     }
+
+    const displayWorld = this.isOnlineMode
+      ? this.onlineReconciler.applyVisualSmoothing(world)
+      : world;
 
     const isVictoryPhase =
       world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER";
@@ -262,11 +288,11 @@ export class ArenaScene extends Phaser.Scene {
       : null;
 
     this.arenaRenderer?.update(time);
-    this.fighterViews[0].sync(world.fighters[0], time, victorSlot === "p1");
-    this.fighterViews[1].sync(world.fighters[1], time, victorSlot === "p2");
+    this.fighterViews[0].sync(displayWorld.fighters[0], time, victorSlot === "p1");
+    this.fighterViews[1].sync(displayWorld.fighters[1], time, victorSlot === "p2");
     this.hudSystem.update(world, events, delta);
-    this.effectsSystem.update(world, events, delta);
-    this.cameraSystem.updateFraming(world, delta);
+    this.effectsSystem.update(displayWorld, events, delta);
+    this.cameraSystem.updateFraming(displayWorld, delta);
     this.cameraSystem.handleCombatEvents(events);
     this.audioSystem?.handleCombatEvents(events, world.arena.width);
     this.updateDynamicAudioCues(world);

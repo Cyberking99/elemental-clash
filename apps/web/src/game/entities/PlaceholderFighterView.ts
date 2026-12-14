@@ -225,6 +225,9 @@ export class PlaceholderFighterView {
     const desiredClip = isVictoryCelebration ? "special" : this.resolveSpriteClip(fighter);
     const animKey = getFighterAnimKey(fighter.characterId, desiredClip);
     const attackId = fighter.activeAttack?.instanceId ?? null;
+    if (attackId === null) {
+      this.lastAttackInstanceId = null;
+    }
     const isNewAttack = attackId !== null && attackId !== this.lastAttackInstanceId;
 
     if (animKey !== this.lastPlayedAnimKey || isNewAttack) {

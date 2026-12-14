@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { ArenaBoundsConfig, ElementType } from "@elemental-clash/shared";
+import { isTouchMobileDevice } from "../../platform/mobileDisplay.js";
 import {
   getActiveAttackHitbox,
   getFighterHurtbox,
@@ -98,7 +99,8 @@ interface DamagePopup {
   velocityY: number;
 }
 
-const MAX_PARTICLES = 180;
+const DESKTOP_MAX_PARTICLES = 140;
+const MOBILE_MAX_PARTICLES = 80;
 
 export class EffectsSystem {
   private readonly scene: Phaser.Scene;
@@ -106,18 +108,22 @@ export class EffectsSystem {
   private readonly baseGraphics: Phaser.GameObjects.Graphics;
   private readonly glowGraphics: Phaser.GameObjects.Graphics;
   private readonly debugGraphics: Phaser.GameObjects.Graphics;
+  private readonly maxParticles: number;
 
   private particles: ElementalParticle[] = [];
+  private particleOverwriteIdx = 0;
   private slashes: SlashEffect[] = [];
   private bursts: SparkBurst[] = [];
   private popups: DamagePopup[] = [];
   private triggeredAttackIds = new Set<number>();
   private elapsedMs = 0;
   private debugEnabled = false;
+  private hadEffectsLastFrame = false;
 
   constructor(scene: Phaser.Scene, arena: ArenaBoundsConfig) {
     this.scene = scene;
     this.arena = arena;
+    this.maxParticles = isTouchMobileDevice() ? MOBILE_MAX_PARTICLES : DESKTOP_MAX_PARTICLES;
     this.baseGraphics = scene.add.graphics().setDepth(258);
     this.glowGraphics = scene.add.graphics().setDepth(266).setBlendMode(Phaser.BlendModes.ADD);
     this.debugGraphics = scene.add.graphics().setDepth(420);
@@ -132,6 +138,7 @@ export class EffectsSystem {
 
   reset(): void {
     this.particles = [];
+    this.particleOverwriteIdx = 0;
     this.slashes = [];
     this.bursts = [];
     this.triggeredAttackIds.clear();
@@ -139,6 +146,7 @@ export class EffectsSystem {
       popup.text.destroy();
     }
     this.popups = [];
+    this.hadEffectsLastFrame = false;
     this.baseGraphics.clear();
     this.glowGraphics.clear();
     this.debugGraphics.clear();
@@ -261,6 +269,13 @@ export class EffectsSystem {
   }
 
   private detectFreshAttackSlashes(world: ArenaWorldState): void {
+    if (world.fighters[0].activeAttack === null && world.fighters[1].activeAttack === null) {
+      if (this.triggeredAttackIds.size > 0) {
+        this.triggeredAttackIds.clear();
+      }
+      return;
+    }
+
     // Keep Set trimmed to only active attack instances
     const activeIds = new Set<number>();
     for (const fighter of world.fighters) {
@@ -404,57 +419,86 @@ export class EffectsSystem {
   private renderEffects(world: ArenaWorldState, deltaMs: number): void {
     const base = this.baseGraphics;
     const glow = this.glowGraphics;
-    base.clear();
-    glow.clear();
 
-    // 1. Startup elemental charge flares & active continuous special/ultimate effects
-    for (const fighter of world.fighters) {
-      this.renderFighterStartupCharge(fighter, base, glow);
-      this.renderActiveContinuousAttack(fighter, base, glow);
+    const hasFighterEffect =
+      world.fighters[0].activeAttack !== null || world.fighters[1].activeAttack !== null;
+    const hasActiveGraphics =
+      hasFighterEffect ||
+      world.projectiles.length > 0 ||
+      this.slashes.length > 0 ||
+      this.particles.length > 0 ||
+      this.bursts.length > 0;
+
+    if (hasActiveGraphics) {
+      base.clear();
+      glow.clear();
+      this.hadEffectsLastFrame = true;
+
+      // 1. Startup elemental charge flares & active continuous special/ultimate effects
+      if (hasFighterEffect) {
+        for (const fighter of world.fighters) {
+          this.renderFighterStartupCharge(fighter, base, glow);
+          this.renderActiveContinuousAttack(fighter, base, glow);
+        }
+      }
+
+      // 2. Lingering elemental melee slash arcs & Tidal Whip lash
+      if (this.slashes.length > 0) {
+        const nextSlashes: SlashEffect[] = [];
+        for (const slash of this.slashes) {
+          slash.ageMs += deltaMs;
+          if (slash.ageMs >= slash.durationMs) continue;
+          this.drawElementalSlash(slash, base, glow);
+          nextSlashes.push(slash);
+        }
+        this.slashes = nextSlashes;
+      }
+
+      // 3. Active elemental projectiles (Flame Surge, Boulder Toss, Abyssal Tidal Wave)
+      if (world.projectiles.length > 0) {
+        for (const proj of world.projectiles) {
+          this.drawProjectile(proj, base, glow);
+        }
+      }
+
+      // 4. Elemental physics particles
+      if (this.particles.length > 0) {
+        this.updateAndDrawParticles(deltaMs, base, glow);
+      }
+
+      // 5. Expanding elemental hit & guard bursts
+      if (this.bursts.length > 0) {
+        const nextBursts: SparkBurst[] = [];
+        for (const burst of this.bursts) {
+          burst.ageMs += deltaMs;
+          if (burst.ageMs >= burst.durationMs) continue;
+          this.drawSparkBurst(burst, base, glow);
+          nextBursts.push(burst);
+        }
+        this.bursts = nextBursts;
+      }
+    } else if (this.hadEffectsLastFrame) {
+      base.clear();
+      glow.clear();
+      this.hadEffectsLastFrame = false;
     }
-
-    // 2. Lingering elemental melee slash arcs & Tidal Whip lash
-    const nextSlashes: SlashEffect[] = [];
-    for (const slash of this.slashes) {
-      slash.ageMs += deltaMs;
-      if (slash.ageMs >= slash.durationMs) continue;
-      this.drawElementalSlash(slash, base, glow);
-      nextSlashes.push(slash);
-    }
-    this.slashes = nextSlashes;
-
-    // 3. Active elemental projectiles (Flame Surge, Boulder Toss, Abyssal Tidal Wave)
-    for (const proj of world.projectiles) {
-      this.drawProjectile(proj, base, glow);
-    }
-
-    // 4. Elemental physics particles
-    this.updateAndDrawParticles(deltaMs, base, glow);
-
-    // 5. Expanding elemental hit & guard bursts
-    const nextBursts: SparkBurst[] = [];
-    for (const burst of this.bursts) {
-      burst.ageMs += deltaMs;
-      if (burst.ageMs >= burst.durationMs) continue;
-      this.drawSparkBurst(burst, base, glow);
-      nextBursts.push(burst);
-    }
-    this.bursts = nextBursts;
 
     // 6. Floating damage popups
-    const nextPopups: DamagePopup[] = [];
-    for (const popup of this.popups) {
-      popup.ageMs += deltaMs;
-      if (popup.ageMs >= popup.durationMs) {
-        popup.text.destroy();
-        continue;
+    if (this.popups.length > 0) {
+      const nextPopups: DamagePopup[] = [];
+      for (const popup of this.popups) {
+        popup.ageMs += deltaMs;
+        if (popup.ageMs >= popup.durationMs) {
+          popup.text.destroy();
+          continue;
+        }
+        const dtSec = deltaMs / 1000;
+        popup.text.y += popup.velocityY * dtSec;
+        popup.text.setAlpha(1 - popup.ageMs / popup.durationMs);
+        nextPopups.push(popup);
       }
-      const dtSec = deltaMs / 1000;
-      popup.text.y += popup.velocityY * dtSec;
-      popup.text.setAlpha(1 - popup.ageMs / popup.durationMs);
-      nextPopups.push(popup);
+      this.popups = nextPopups;
     }
-    this.popups = nextPopups;
   }
 
   private renderFighterStartupCharge(
@@ -1125,8 +1169,10 @@ export class EffectsSystem {
   }
 
   private pushParticle(particle: ElementalParticle): void {
-    if (this.particles.length >= MAX_PARTICLES) {
-      this.particles.shift();
+    if (this.particles.length >= this.maxParticles) {
+      this.particles[this.particleOverwriteIdx % this.maxParticles] = particle;
+      this.particleOverwriteIdx = (this.particleOverwriteIdx + 1) % this.maxParticles;
+      return;
     }
     this.particles.push(particle);
   }
@@ -1145,9 +1191,9 @@ export class EffectsSystem {
   }
 
   private renderDebugBoxes(world: ArenaWorldState): void {
+    if (!this.debugEnabled) return;
     const dg = this.debugGraphics;
     dg.clear();
-    if (!this.debugEnabled) return;
 
     const drawArenaBox = (box: RectBox, strokeColor: number, fillAlpha: number) => {
       const topScreenY = this.arena.groundY - (box.y + box.height);

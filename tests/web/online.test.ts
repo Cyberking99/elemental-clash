@@ -10,11 +10,13 @@ import {
   createInitialArenaWorld,
   createPlayerInput,
   EMPTY_PLAYER_INPUT,
+  stepArenaWorld,
   type ArenaWorldState,
   type CombatEvent,
 } from "@elemental-clash/game-core";
 import { SimulationLoop } from "../../apps/web/src/game/systems/SimulationLoop.js";
 import { OnlineMatchClient } from "../../apps/web/src/net/onlineClient.js";
+import { OnlineReconciler } from "../../apps/web/src/net/onlineReconciler.js";
 
 class FakeWebSocket {
   static readonly CONNECTING = 0;
@@ -208,5 +210,146 @@ describe("SimulationLoop online snapshot reconciliation", () => {
     });
     // Accumulator was reset on replaceWorld, so half-dt does not step yet
     expect(afterHalf.world.tick).toBe(42);
+
+    // Preserving sub-tick accumulator lets the next half-dt complete a tick smoothly
+    loop.replaceWorld(shifted, true);
+    const afterSecondHalf = loop.step((FIXED_DT * 1000) / 2, {
+      p1: EMPTY_PLAYER_INPUT,
+      p2: EMPTY_PLAYER_INPUT,
+    });
+    expect(afterSecondHalf.ticksStepped).toBe(1);
+    expect(afterSecondHalf.world.tick).toBe(43);
+  });
+});
+
+describe("OnlineReconciler netcode smoothing & input replay", () => {
+  it("replays unacknowledged local inputs over behind server snapshots without rubberbanding", () => {
+    const reconciler = new OnlineReconciler();
+    const baseWorld = createInitialArenaWorld({ startInCountdown: false });
+    const moveRight = createPlayerInput({ right: true });
+
+    // Simulate 6 local frames holding Right (seq 1 sent on frame 1, deduped on frames 2-4, seq 2 sent on frame 5-6)
+    let clientWorld = baseWorld;
+    for (let i = 0; i < 6; i += 1) {
+      const seq = i < 4 ? 1 : 2;
+      clientWorld = stepArenaWorld(clientWorld, { p1: moveRight, p2: EMPTY_PLAYER_INPUT }, FIXED_DT);
+      reconciler.recordPredictedTicks(seq, moveRight, 1);
+    }
+
+    // Server snapshot only processed 1 tick with seq 1 (5 ticks behind client)
+    const serverWorld = stepArenaWorld(
+      baseWorld,
+      { p1: moveRight, p2: EMPTY_PLAYER_INPUT },
+      FIXED_DT,
+    );
+
+    const reconciled = reconciler.reconcile(
+      {
+        world: serverWorld,
+        events: [],
+        serverTime: Date.now(),
+        lastSeq: { p1: 1, p2: 0 },
+        inputs: { p1: moveRight, p2: EMPTY_PLAYER_INPUT },
+      },
+      "p1",
+      clientWorld,
+    );
+
+    // Replayed the 5 unacked ticks (3 deduped after seq 1 + 2 for seq 2), landing cleanly at client's x
+    expect(reconciled.fighters[0].transform.x).toBeCloseTo(clientWorld.fighters[0].transform.x, 3);
+    expect(reconciled.fighters[0].transform.x).toBeGreaterThan(serverWorld.fighters[0].transform.x);
+  });
+
+  it("extrapolates opponent locomotion while stripping attack triggers", () => {
+    const reconciler = new OnlineReconciler();
+    const world = createInitialArenaWorld({ startInCountdown: false });
+
+    reconciler.reconcile(
+      {
+        world,
+        events: [],
+        serverTime: Date.now(),
+        lastSeq: { p1: 0, p2: 4 },
+        inputs: {
+          p1: EMPTY_PLAYER_INPUT,
+          p2: createPlayerInput({
+            left: true,
+            jump: true,
+            lightAttack: true,
+            special: true,
+            ultimate: true,
+          }),
+        },
+      },
+      "p1",
+      world,
+    );
+
+    const predictedOpp = reconciler.getOpponentPredictedInput("p1");
+    expect(predictedOpp.left).toBe(true);
+    expect(predictedOpp.jump).toBe(true);
+    expect(predictedOpp.lightAttack).toBe(false);
+    expect(predictedOpp.heavyAttack).toBe(false);
+    expect(predictedOpp.special).toBe(false);
+    expect(predictedOpp.ultimate).toBe(false);
+  });
+
+  it("absorbs residual deltas smoothly via visual offsets and snaps on round transitions", () => {
+    const reconciler = new OnlineReconciler();
+    const baseWorld = createInitialArenaWorld({ startInCountdown: false });
+
+    // Server corrects P2 position by 40px relative to client's last displayed position
+    const serverShifted: ArenaWorldState = {
+      ...baseWorld,
+      fighters: [
+        baseWorld.fighters[0],
+        {
+          ...baseWorld.fighters[1],
+          transform: {
+            ...baseWorld.fighters[1].transform,
+            x: baseWorld.fighters[1].transform.x - 40,
+          },
+        },
+      ],
+    };
+
+    const reconciled = reconciler.reconcile(
+      {
+        world: serverShifted,
+        events: [],
+        serverTime: Date.now(),
+        lastSeq: { p1: 0, p2: 0 },
+      },
+      "p1",
+      baseWorld,
+    );
+
+    // Visual smoothing holds P2 near the prior displayed position immediately after correction
+    const displayedInitial = reconciler.applyVisualSmoothing(reconciled);
+    expect(displayedInitial.fighters[1].transform.x).toBeCloseTo(baseWorld.fighters[1].transform.x, 3);
+
+    // After ~52ms decay, visual offset shrinks significantly toward server truth
+    reconciler.decayVisualOffsets(52);
+    const displayedAfterDecay = reconciler.applyVisualSmoothing(reconciled);
+    expect(displayedAfterDecay.fighters[1].transform.x).toBeLessThan(
+      baseWorld.fighters[1].transform.x - 20,
+    );
+    expect(displayedAfterDecay.fighters[1].transform.x).toBeGreaterThan(
+      serverShifted.fighters[1].transform.x,
+    );
+
+    // On a new round, offsets snap immediately with zero residual drift
+    const nextRoundWorld: ArenaWorldState = {
+      ...baseWorld,
+      roundNumber: 2,
+      roundPhase: "COUNTDOWN",
+    };
+    const nextRoundReconciled = reconciler.reconcile(
+      { world: nextRoundWorld, events: [], serverTime: Date.now() },
+      "p1",
+      reconciled,
+    );
+    const displayedNextRound = reconciler.applyVisualSmoothing(nextRoundReconciled);
+    expect(displayedNextRound.fighters[1].transform.x).toBe(nextRoundWorld.fighters[1].transform.x);
   });
 });

@@ -7,8 +7,8 @@ import {
 
 describe("OpenGame platform adapter", () => {
   it("declares a valid leaderboard manifest and computes match scores deterministically", () => {
-    expect(OPENGAME_MANIFEST.name).toBe("Elemental Clash");
-    expect(OPENGAME_MANIFEST.leaderboards[0]?.key).toBe("match-score");
+    expect(OPENGAME_MANIFEST.title).toBe("Elemental Clash");
+    expect(OPENGAME_MANIFEST.leaderboards[0]?.key).toBe("match_score");
 
     const sweepScore = computeMatchScore({
       winnerSlot: "p1",

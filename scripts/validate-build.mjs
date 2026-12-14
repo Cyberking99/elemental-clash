@@ -43,8 +43,8 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-if (!manifest.name || !Array.isArray(manifest.leaderboards)) {
-  console.error("FAIL: opengame.json must declare name and leaderboards.");
+if (!manifest.title || !Array.isArray(manifest.leaderboards)) {
+  console.error("FAIL: opengame.json must declare title and leaderboards.");
   process.exit(1);
 }
 

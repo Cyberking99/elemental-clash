@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Elemental Clash",
+  "tagline": "2.5D elemental 1v1 fighter — Solo vs CPU, Local 2P & Online Edge Versus",
+  "description": "Elemental Clash is a fast 2.5D elemental 1v1 fighting game with four warriors (Fire, Water, Earth, Air), combos, specials, ultimates, two arenas, adaptive CPU tiers, local 2P, and live online 1v1 rooms.",
+  "genre": "fighting",
+  "kind": "game",
+  "build": {
+    "command": "pnpm build",
+    "output": "apps/web/dist"
+  },
+  "controls": ["keyboard", "mouse"],
+  "leaderboards": [
+    {
+      "key": "match_score",
+      "label": "Match Score",
+      "order": "desc",
+      "min": 0,
+      "max": 10000
+    }
+  ]
+}

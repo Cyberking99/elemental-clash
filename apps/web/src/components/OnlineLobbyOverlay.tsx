@@ -11,6 +11,7 @@ import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST, getArenaStage } from "../game/rendering/stages.js";
 import { onlineClient, type OnlineLobbySnapshot } from "../net/onlineClient.js";
+import { getOpenGameInviteLink } from "../platform/opengame.js";
 
 function subscribeLobby(cb: () => void): () => void {
   return onlineClient.subscribeLobby(() => cb());
@@ -90,7 +91,9 @@ export function OnlineLobbyOverlay() {
 
   const copyInviteUrl = async () => {
     if (!snap.roomCode || typeof window === "undefined") return;
-    const url = `${window.location.origin}${window.location.pathname}?room=${snap.roomCode}`;
+    const url =
+      getOpenGameInviteLink(snap.roomCode) ??
+      `${window.location.origin}${window.location.pathname}?room=${snap.roomCode}`;
     try {
       await navigator.clipboard.writeText(url);
       flashCopyBanner("Invite link copied");

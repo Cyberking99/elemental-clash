@@ -2,12 +2,16 @@ import { og, type Environment, type Player, type ScoreEntry } from "@opengamehq/
 import type { MatchSummaryPayload } from "@elemental-clash/shared";
 
 export const OPENGAME_MANIFEST = {
-  name: "Elemental Clash",
+  title: "Elemental Clash",
+  genre: "fighting",
+  kind: "game",
   leaderboards: [
     {
-      key: "match-score",
+      key: "match_score",
       label: "Match Score",
       order: "desc",
+      min: 0,
+      max: 10000,
     },
   ],
 } as const;
@@ -52,6 +56,8 @@ export function computeMatchScore(summary: MatchSummaryPayload): number {
 export function initOpenGamePlatform(callbacks: {
   onPlayerChange?: (player: PlatformPlayerInfo) => void;
   onHostMuteChange?: (muted: boolean) => void;
+  onHostPauseChange?: (paused: boolean) => void;
+  onInviteCode?: (code: string) => void;
   onStatusChange?: (status: PlatformRuntimeStatus) => void;
 }): () => void {
   if (typeof window === "undefined") {
@@ -60,6 +66,7 @@ export function initOpenGamePlatform(callbacks: {
 
   let unsubPlayer: (() => void) | null = null;
   let unsubMute: (() => void) | null = null;
+  let unsubPause: (() => void) | null = null;
 
   try {
     unsubPlayer = og.player.onChange((player: Player) => {
@@ -74,10 +81,17 @@ export function initOpenGamePlatform(callbacks: {
       callbacks.onHostMuteChange?.(muted);
     });
 
+    unsubPause = og.onPause((paused: boolean) => {
+      callbacks.onHostPauseChange?.(paused);
+    });
+
     void og
       .init({ manifest: OPENGAME_MANIFEST })
       .then((env) => {
         initializedEnv = env;
+        if (og.invite?.code) {
+          callbacks.onInviteCode?.(og.invite.code);
+        }
         callbacks.onStatusChange?.({
           initialized: true,
           embedded: env.embedded,
@@ -106,7 +120,26 @@ export function initOpenGamePlatform(callbacks: {
   return () => {
     unsubPlayer?.();
     unsubMute?.();
+    unsubPause?.();
   };
+}
+
+export function getOpenGameInviteCode(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return og.invite?.code ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function getOpenGameInviteLink(roomCode: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return og.invite?.link(roomCode) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function signalOpenGameReady(): void {
@@ -140,11 +173,13 @@ export async function submitMatchResultScore(
     }
 
     const modeTag =
-      summary.mode === "solo"
-        ? `solo-${summary.cpuDifficulty ?? "normal"}`
-        : "local-versus";
+      summary.mode === "online"
+        ? "online-versus"
+        : summary.mode === "solo"
+          ? `solo-${summary.cpuDifficulty ?? "normal"}`
+          : "local-versus";
 
-    const receipt = await og.leaderboard("match-score").submit(score, {
+    const receipt = await og.leaderboard("match_score").submit(score, {
       mode: modeTag,
       character: summary.winnerName,
       label: `${summary.winnerElement}:${summary.score.p1}-${summary.score.p2}`,
@@ -164,7 +199,7 @@ export async function fetchLeaderboardTop(limit = 5): Promise<readonly ScoreEntr
       initializedEnv?.capabilities.includes("leaderboards") ??
       og.capabilities.includes("leaderboards");
     if (!canRead) return [];
-    const result = await og.leaderboard("match-score").top({ limit });
+    const result = await og.leaderboard("match_score").top({ limit });
     return result.ok ? result.value.entries : [];
   } catch {
     return [];

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  detectControlPreset,
   formatKeyCode,
   INPUT_ACTION_LABELS,
   INPUT_ACTION_ORDER,
   RESERVED_SYSTEM_KEY_CODES,
+  type ControlPreset,
   type InputActionName,
   type PlayerSlot,
 } from "@elemental-clash/shared";
@@ -21,7 +23,15 @@ export function SettingsModal() {
   const setTouchControlsMode = useAppStore((state) => state.setTouchControlsMode);
   const keyBindings = useAppStore((state) => state.keyBindings);
   const rebindKey = useAppStore((state) => state.rebindKey);
+  const applyControlPreset = useAppStore((state) => state.applyControlPreset);
   const resetKeyBindings = useAppStore((state) => state.resetKeyBindings);
+  const activePreset = detectControlPreset(keyBindings);
+
+  const selectPreset = (preset: ControlPreset) => {
+    setListening(null);
+    const updated = applyControlPreset(preset);
+    gameBridge.emit("keybindings-updated", { bindings: updated });
+  };
 
   const [listening, setListening] = useState<{
     slot: PlayerSlot;
@@ -142,6 +152,42 @@ export function SettingsModal() {
                 {mode}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* PC Keyboard Control Scheme Preset */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-slate-950/75 p-4">
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider text-amber-300">
+              PC Keyboard Layout (Solo & Online)
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-400">
+              Switch P1 movement between WASD and Arrow Keys (D-Pad), or remap any key below.
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => selectPreset("wasd")}
+              className={`cursor-pointer rounded-lg border px-3.5 py-2 text-xs font-black uppercase tracking-wider transition ${
+                activePreset === "wasd"
+                  ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              WASD + J/K/L
+            </button>
+            <button
+              type="button"
+              onClick={() => selectPreset("dpad")}
+              className={`cursor-pointer rounded-lg border px-3.5 py-2 text-xs font-black uppercase tracking-wider transition ${
+                activePreset === "dpad"
+                  ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                  : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+              }`}
+            >
+              D-Pad (Arrows) + Z/X/C
+            </button>
           </div>
         </div>
 

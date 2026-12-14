@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectBoundKeyCodes,
   DEFAULT_KEY_BINDINGS,
+  detectControlPreset,
   formatKeyCode,
+  getPresetKeyBindings,
+  INPUT_ACTION_ORDER,
   rebindKeyAction,
 } from "@elemental-clash/shared";
 
@@ -29,5 +33,22 @@ describe("Configurable keybindings utilities", () => {
   it("ignores reserved browser/system keys like Escape or F1", () => {
     const unchanged = rebindKeyAction(DEFAULT_KEY_BINDINGS, "p1", "jump", "Escape");
     expect(unchanged).toBe(DEFAULT_KEY_BINDINGS);
+  });
+
+  it("provides collision-free WASD and D-Pad (Arrow Keys) presets and detects active preset", () => {
+    const wasd = getPresetKeyBindings("wasd");
+    const dpad = getPresetKeyBindings("dpad");
+
+    expect(detectControlPreset(wasd)).toBe("wasd");
+    expect(detectControlPreset(dpad)).toBe("dpad");
+    expect(dpad.p1.left).toBe("ArrowLeft");
+    expect(dpad.p1.lightAttack).toBe("KeyZ");
+
+    // 9 actions x 2 players = 18 unique non-colliding key codes per preset
+    expect(collectBoundKeyCodes(wasd).size).toBe(INPUT_ACTION_ORDER.length * 2);
+    expect(collectBoundKeyCodes(dpad).size).toBe(INPUT_ACTION_ORDER.length * 2);
+
+    const custom = rebindKeyAction(dpad, "p1", "special", "KeyV");
+    expect(detectControlPreset(custom)).toBe("custom");
   });
 });

@@ -1,4 +1,4 @@
-import { formatKeyCode } from "@elemental-clash/shared";
+import { detectControlPreset, formatKeyCode } from "@elemental-clash/shared";
 import { getCharacterDefinition } from "@elemental-clash/game-core";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
@@ -23,7 +23,9 @@ export function PauseModal() {
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
   const setTouchControlsMode = useAppStore((state) => state.setTouchControlsMode);
+  const applyControlPreset = useAppStore((state) => state.applyControlPreset);
   const toggleMute = useAppStore((state) => state.toggleMute);
+  const activePreset = detectControlPreset(keyBindings);
 
   if (activeScene !== "ArenaScene" || !paused || settingsOpen) {
     return null;
@@ -158,21 +160,34 @@ export function PauseModal() {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const order = ["auto", "on", "off"] as const;
-                    const next = order[(order.indexOf(touchControlsMode) + 1) % order.length]!;
-                    setTouchControlsMode(next);
-                  }}
-                  className={`min-h-10 w-full cursor-pointer rounded border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    touchControlsMode === "on"
-                      ? "border-emerald-400/60 bg-emerald-950/50 text-emerald-200"
-                      : "border-zinc-700 bg-zinc-900/90 text-zinc-200 hover:border-zinc-500"
-                  }`}
-                >
-                  Touch Controls: {touchControlsMode.toUpperCase()}
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextPreset = activePreset === "dpad" ? "wasd" : "dpad";
+                      const updated = applyControlPreset(nextPreset);
+                      gameBridge.emit("keybindings-updated", { bindings: updated });
+                    }}
+                    className="min-h-10 cursor-pointer rounded border border-amber-500/40 bg-zinc-900/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-200 transition hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    Keys: {activePreset === "dpad" ? "D-Pad" : activePreset === "wasd" ? "WASD" : "Custom"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order = ["auto", "on", "off"] as const;
+                      const next = order[(order.indexOf(touchControlsMode) + 1) % order.length]!;
+                      setTouchControlsMode(next);
+                    }}
+                    className={`min-h-10 cursor-pointer rounded border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      touchControlsMode === "on"
+                        ? "border-amber-400/60 bg-amber-950/50 text-amber-200"
+                        : "border-zinc-700 bg-zinc-900/90 text-zinc-200 hover:border-zinc-500"
+                    }`}
+                  >
+                    Touch: {touchControlsMode.toUpperCase()}
+                  </button>
+                </div>
 
                 <button
                   type="button"

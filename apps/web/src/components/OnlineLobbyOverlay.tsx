@@ -1,11 +1,14 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CHARACTER_LIST, type CharacterDefinition } from "@elemental-clash/game-core";
 import {
+  detectControlPreset,
+  formatKeyCode,
   isValidRoomCode,
   MAX_PLAYER_DISPLAY_NAME_LENGTH,
   normalizeRoomCode,
   sanitizeDisplayName,
   type CharacterId,
+  type ControlPreset,
   type ElementType,
   type StageId,
 } from "@elemental-clash/shared";
@@ -167,11 +170,21 @@ export function OnlineLobbyOverlay() {
   const platformPlayer = useAppStore((state) => state.platformPlayer);
   const pendingRoomCode = useAppStore((state) => state.pendingRoomCode);
   const customDisplayName = useAppStore((state) => state.customDisplayName);
+  const keyBindings = useAppStore((state) => state.keyBindings);
   const selectCharacter = useAppStore((state) => state.selectCharacter);
   const setSelectedStage = useAppStore((state) => state.setSelectedStage);
   const setGameMode = useAppStore((state) => state.setGameMode);
   const setPendingRoomCode = useAppStore((state) => state.setPendingRoomCode);
   const setCustomDisplayName = useAppStore((state) => state.setCustomDisplayName);
+  const applyControlPreset = useAppStore((state) => state.applyControlPreset);
+  const activePreset = detectControlPreset(keyBindings);
+  const p1Keys = keyBindings.p1;
+
+  const switchPreset = (preset: ControlPreset) => {
+    getSharedAudio().playUiSelect();
+    const updated = applyControlPreset(preset);
+    gameBridge.emit("keybindings-updated", { bindings: updated });
+  };
 
   const [joinCode, setJoinCode] = useState(pendingRoomCode ?? "");
   const [nameDraft, setNameDraft] = useState(customDisplayName);
@@ -679,11 +692,42 @@ export function OnlineLobbyOverlay() {
         )}
       </div>
 
-      {/* Subtle Bottom Prompt */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-zinc-400">
-        <span>Stage: {stageDef.name}</span>
+      {/* Subtle Bottom Prompt with PC Control Preset Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20 pt-2.5 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Controls:</span>
+          <button
+            type="button"
+            onClick={() => switchPreset("wasd")}
+            className={`cursor-pointer border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider transition ${
+              activePreset === "wasd"
+                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            WASD
+          </button>
+          <button
+            type="button"
+            onClick={() => switchPreset("dpad")}
+            className={`cursor-pointer border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider transition ${
+              activePreset === "dpad"
+                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            D-Pad (Arrows)
+          </button>
+          <span className="hidden text-zinc-500 sm:inline">
+            · {formatKeyCode(p1Keys.left)}/{formatKeyCode(p1Keys.right)}/
+            {formatKeyCode(p1Keys.jump)}/{formatKeyCode(p1Keys.crouch)} +{" "}
+            {formatKeyCode(p1Keys.lightAttack)}/{formatKeyCode(p1Keys.heavyAttack)}/
+            {formatKeyCode(p1Keys.special)}/{formatKeyCode(p1Keys.block)}/
+            {formatKeyCode(p1Keys.ultimate)}
+          </span>
+        </div>
         <div className="flex items-center gap-4">
-          <span>Controls: WASD + J / K / L / U / I · ESC for Options</span>
+          <span>Stage: {stageDef.name}</span>
           <button
             type="button"
             onClick={() => setShowServerConfig((prev) => !prev)}

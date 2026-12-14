@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import {
   DEFAULT_KEY_BINDINGS,
+  getPresetKeyBindings,
   rebindKeyAction,
   sanitizeDisplayName,
+  type ControlPreset,
   type CpuDifficulty,
   type GameMode,
   type GameSceneKey,
@@ -78,6 +80,7 @@ interface AppUiState {
   setCpuDifficulty: (difficulty: CpuDifficulty) => void;
   setSelectedStage: (stage: StageId) => void;
   rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
+  applyControlPreset: (preset: ControlPreset) => TwoPlayerKeyBindings;
   resetKeyBindings: () => TwoPlayerKeyBindings;
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
@@ -153,6 +156,18 @@ export const useAppStore = create<AppUiState>((set, get) => ({
     }),
   rebindKey: (slot, action, code) => {
     const next = rebindKeyAction(get().keyBindings, slot, action, code);
+    set({ keyBindings: next });
+    savePersistedSettings({
+      audioMuted: get().audioMuted,
+      audioVolume: get().audioVolume,
+      keyBindings: next,
+      touchControlsMode: get().touchControlsMode,
+      customDisplayName: get().customDisplayName,
+    });
+    return next;
+  },
+  applyControlPreset: (preset) => {
+    const next = getPresetKeyBindings(preset);
     set({ keyBindings: next });
     savePersistedSettings({
       audioMuted: get().audioMuted,

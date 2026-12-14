@@ -50,34 +50,84 @@ export const RESERVED_SYSTEM_KEY_CODES = new Set<string>([
   "MetaRight",
 ]);
 
+export type ControlPreset = "wasd" | "dpad";
+
 /**
  * Physical KeyboardEvent.code bindings so ShiftLeft/ShiftRight and
  * non-QWERTY layouts map predictably without browser ambiguity.
  */
-export const DEFAULT_KEY_BINDINGS: TwoPlayerKeyBindings = {
-  p1: {
-    left: "KeyA",
-    right: "KeyD",
-    jump: "KeyW",
-    crouch: "KeyS",
-    lightAttack: "KeyJ",
-    heavyAttack: "KeyK",
-    special: "KeyL",
-    block: "ShiftLeft",
-    ultimate: "Space",
+export const KEY_BINDING_PRESETS: Record<ControlPreset, TwoPlayerKeyBindings> = {
+  wasd: {
+    p1: {
+      left: "KeyA",
+      right: "KeyD",
+      jump: "KeyW",
+      crouch: "KeyS",
+      lightAttack: "KeyJ",
+      heavyAttack: "KeyK",
+      special: "KeyL",
+      block: "ShiftLeft",
+      ultimate: "Space",
+    },
+    p2: {
+      left: "ArrowLeft",
+      right: "ArrowRight",
+      jump: "ArrowUp",
+      crouch: "ArrowDown",
+      lightAttack: "KeyN",
+      heavyAttack: "KeyM",
+      special: "Comma",
+      block: "ShiftRight",
+      ultimate: "ControlRight",
+    },
   },
-  p2: {
-    left: "ArrowLeft",
-    right: "ArrowRight",
-    jump: "ArrowUp",
-    crouch: "ArrowDown",
-    lightAttack: "KeyN",
-    heavyAttack: "KeyM",
-    special: "Comma",
-    block: "ShiftRight",
-    ultimate: "ControlRight",
+  dpad: {
+    p1: {
+      left: "ArrowLeft",
+      right: "ArrowRight",
+      jump: "ArrowUp",
+      crouch: "ArrowDown",
+      lightAttack: "KeyZ",
+      heavyAttack: "KeyX",
+      special: "KeyC",
+      block: "ShiftLeft",
+      ultimate: "Space",
+    },
+    p2: {
+      left: "KeyA",
+      right: "KeyD",
+      jump: "KeyW",
+      crouch: "KeyS",
+      lightAttack: "KeyJ",
+      heavyAttack: "KeyK",
+      special: "KeyL",
+      block: "ShiftRight",
+      ultimate: "ControlRight",
+    },
   },
 };
+
+export const DEFAULT_KEY_BINDINGS: TwoPlayerKeyBindings = KEY_BINDING_PRESETS.wasd;
+
+export function getPresetKeyBindings(preset: ControlPreset): TwoPlayerKeyBindings {
+  const source = KEY_BINDING_PRESETS[preset];
+  return {
+    p1: { ...source.p1 },
+    p2: { ...source.p2 },
+  };
+}
+
+export function detectControlPreset(bindings: TwoPlayerKeyBindings): ControlPreset | "custom" {
+  for (const preset of ["wasd", "dpad"] as const) {
+    const candidate = KEY_BINDING_PRESETS[preset];
+    const matchesP1 = INPUT_ACTION_ORDER.every((action) => bindings.p1[action] === candidate.p1[action]);
+    const matchesP2 = INPUT_ACTION_ORDER.every((action) => bindings.p2[action] === candidate.p2[action]);
+    if (matchesP1 && matchesP2) {
+      return preset;
+    }
+  }
+  return "custom";
+}
 
 export function collectBoundKeyCodes(bindings: TwoPlayerKeyBindings): Set<string> {
   const codes = new Set<string>();

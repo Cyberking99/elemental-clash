@@ -66,8 +66,8 @@ export function SettingsModal() {
   if (!settingsOpen) return null;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-5 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+    <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain bg-slate-950/80 p-3 touch-pan-y sm:p-4">
+      <div className="my-auto flex w-full max-w-3xl shrink-0 flex-col gap-5 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-xl font-black uppercase tracking-wider text-white">

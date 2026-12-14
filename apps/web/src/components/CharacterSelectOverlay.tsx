@@ -204,7 +204,7 @@ export function CharacterSelectOverlay() {
   }, [selectCharacter, setSelectedStage]);
 
   return (
-    <div className="fixed inset-0 flex flex-col justify-between bg-gradient-to-b from-black/55 via-transparent to-black/75 px-5 py-4 sm:px-9">
+    <div className="fixed inset-0 flex flex-col justify-between overflow-y-auto overscroll-contain bg-gradient-to-b from-black/55 via-transparent to-black/75 px-4 py-3 touch-pan-y sm:px-9 sm:py-4">
       {/* Top Burnished Gold MK Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-3">
         <button

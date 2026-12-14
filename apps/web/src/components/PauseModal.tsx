@@ -48,9 +48,9 @@ export function PauseModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Match Paused"
-      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="pointer-events-auto fixed inset-0 z-40 flex flex-col items-center overflow-y-auto overscroll-contain bg-black/82 p-3 touch-pan-y sm:p-4"
     >
-      <div className="relative w-full max-w-4xl overflow-hidden rounded-xl border border-amber-500/40 bg-zinc-950/95 shadow-[0_0_60px_rgba(0,0,0,0.9)]">
+      <div className="relative my-auto w-full max-w-4xl shrink-0 overflow-hidden border border-amber-500/40 bg-zinc-950/96 shadow-[0_0_60px_rgba(0,0,0,0.9)]">
         {/* Top burnished gold accent bar */}
         <div className="h-1 w-full bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 

@@ -321,7 +321,7 @@ export function OnlineLobbyOverlay() {
   const myChar = snap.mySlot === "p2" ? p2Char : p1Char;
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-y-auto px-5 py-4 text-stone-100 sm:px-10 sm:py-6">
+    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-y-auto overscroll-contain px-4 py-3 text-stone-100 touch-pan-y sm:px-10 sm:py-6">
       {/* Top Arcade Header — mirrors Character Select */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 pb-3">
         <button

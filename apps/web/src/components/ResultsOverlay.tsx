@@ -5,6 +5,7 @@ import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { ARENA_STAGE_LIST } from "../game/rendering/stages.js";
+import { getSharedAudio } from "../game/systems/AudioSystem.js";
 import { onlineClient, type OnlineLobbySnapshot } from "../net/onlineClient.js";
 
 function subscribeLobby(cb: () => void): () => void {
@@ -54,12 +55,14 @@ export function ResultsOverlay() {
 
   const handleRematchFighterPick = (charId: CharacterId) => {
     if (!mySlot || !bothPresentAndConnected) return;
+    getSharedAudio().playUiSelect();
     selectCharacter(mySlot, charId);
     onlineClient.updateSelection({ characterId: charId, ready: false });
   };
 
   const handleRematchStagePick = (stageId: StageId) => {
     if (mySlot !== "p1" || !bothPresentAndConnected) return;
+    getSharedAudio().playUiSelect();
     setSelectedStage(stageId);
     onlineClient.updateSelection({ stageId });
   };
@@ -70,8 +73,8 @@ export function ResultsOverlay() {
     ? "Best of 3 Complete"
     : isOnline
       ? mySlot === summary.winnerSlot
-        ? `VICTORY · ONLINE ROOM ${lobbySnap.roomCode ?? ""}`
-        : `DEFEAT · ONLINE ROOM ${lobbySnap.roomCode ?? ""}`
+        ? `VICTORY · ROOM ${lobbySnap.roomCode ?? ""}`
+        : `DEFEAT · ROOM ${lobbySnap.roomCode ?? ""}`
       : isSolo
         ? summary.winnerSlot === "p1"
           ? `VICTORY · SOLO TOWER (${summary.cpuDifficulty?.toUpperCase() ?? "NORMAL"})`
@@ -79,51 +82,67 @@ export function ResultsOverlay() {
         : `${summary.winnerSlot.toUpperCase()} VICTORIOUS · LOCAL 2P`;
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center overflow-y-auto bg-black/55 px-4 py-4 text-center sm:px-6">
-      <div className="relative flex w-full max-w-2xl flex-col items-center gap-4 overflow-hidden border border-amber-500/50 bg-zinc-950/94 px-6 py-6 shadow-[0_0_70px_rgba(0,0,0,0.9)] sm:px-8 sm:py-7">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+    <div
+      className="pointer-events-auto fixed inset-0 z-30 flex flex-col items-center overflow-y-auto overscroll-contain bg-black/60 px-3 py-3 touch-pan-y sm:px-6 sm:py-5"
+      style={{
+        paddingLeft: "max(12px, env(safe-area-inset-left))",
+        paddingRight: "max(12px, env(safe-area-inset-right))",
+        paddingBottom: "max(16px, env(safe-area-inset-bottom))",
+      }}
+    >
+      <div className="relative my-auto flex w-full max-w-2xl shrink-0 flex-col gap-3 border border-amber-500/50 bg-zinc-950/94 px-4 py-4 shadow-[0_0_70px_rgba(0,0,0,0.9)] sm:gap-4 sm:px-7 sm:py-6">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
-        <span className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-400">
-          {subTag}
-        </span>
-
-        {winnerPortrait && (
-          <div className="h-24 w-24 overflow-hidden border-2 border-amber-400/70 bg-zinc-900 shadow-2xl sm:h-28 sm:w-28">
-            <img
-              src={winnerPortrait}
-              alt={summary?.winnerName ?? "Winner"}
-              className="h-full w-full scale-[1.32] object-cover object-[50%_14%]"
-            />
-          </div>
-        )}
-
-        <h2 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-3xl font-black uppercase tracking-[0.08em] text-transparent sm:text-5xl">
-          {headline}
-        </h2>
-
-        {summary && (
-          <div className="flex items-center gap-6 rounded-lg border border-zinc-800 bg-zinc-900/90 px-6 py-2.5">
-            <div className="text-right">
-              <div className="text-[11px] font-black uppercase tracking-wider text-orange-400">
-                {p1DisplayTag} · {summary.p1Name}
+        {/* Compact Winner + Score Header (fits comfortably on short landscape mobile screens) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-left">
+            {winnerPortrait && (
+              <div className="h-16 w-16 shrink-0 overflow-hidden border-2 border-amber-400/70 bg-zinc-900 shadow-lg sm:h-20 sm:w-20">
+                <img
+                  src={winnerPortrait}
+                  alt={summary?.winnerName ?? "Winner"}
+                  className="h-full w-full scale-[1.32] object-cover object-[50%_14%]"
+                />
               </div>
-              <div className="text-3xl font-black text-white">{summary.score.p1}</div>
-            </div>
-            <div className="text-lg font-black text-zinc-600">—</div>
-            <div className="text-left">
-              <div className="text-[11px] font-black uppercase tracking-wider text-sky-400">
-                {p2DisplayTag} · {summary.p2Name}
+            )}
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-400">
+                {subTag}
               </div>
-              <div className="text-3xl font-black text-white">{summary.score.p2}</div>
+              <h2 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-2xl font-black uppercase leading-tight tracking-[0.06em] text-transparent sm:text-4xl">
+                {headline}
+              </h2>
             </div>
           </div>
-        )}
+
+          {summary && (
+            <div className="flex items-center gap-4 border border-zinc-800 bg-zinc-900/90 px-4 py-2">
+              <div className="text-right">
+                <div className="text-[10px] font-black uppercase tracking-wider text-orange-400">
+                  {p1DisplayTag} · {summary.p1Name}
+                </div>
+                <div className="text-2xl font-black leading-none text-white">
+                  {summary.score.p1}
+                </div>
+              </div>
+              <div className="text-base font-black text-zinc-600">—</div>
+              <div className="text-left">
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-400">
+                  {p2DisplayTag} · {summary.p2Name}
+                </div>
+                <div className="text-2xl font-black leading-none text-white">
+                  {summary.score.p2}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Online Rematch Fighter & Stage Switcher */}
         {isOnline && bothPresentAndConnected && (
-          <div className="w-full border border-amber-500/30 bg-zinc-900/85 p-3.5 text-left">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-              <span className="text-[11px] font-black uppercase tracking-[0.22em] text-amber-300">
+          <div className="w-full border border-amber-500/30 bg-zinc-900/85 p-3 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">
                 Swap Fighter for Rematch
               </span>
               <span className="text-[11px] font-bold text-zinc-300">
@@ -137,7 +156,7 @@ export function ResultsOverlay() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
               {CHARACTER_LIST.map((char) => {
                 const selected = myNextCharId === char.id;
                 const portrait = getFighterPortraitUrl(char.id);
@@ -146,13 +165,13 @@ export function ResultsOverlay() {
                     key={char.id}
                     type="button"
                     onClick={() => handleRematchFighterPick(char.id)}
-                    className={`flex cursor-pointer items-center gap-2 border px-2.5 py-1.5 text-left transition ${
+                    className={`flex cursor-pointer items-center gap-2 border px-2 py-1.5 text-left transition ${
                       selected
                         ? "border-amber-400 bg-zinc-800/95"
                         : "border-zinc-700/80 bg-zinc-950/80 hover:border-zinc-500"
                     }`}
                   >
-                    <div className="h-9 w-9 shrink-0 overflow-hidden border border-zinc-700 bg-zinc-950">
+                    <div className="h-8 w-8 shrink-0 overflow-hidden border border-zinc-700 bg-zinc-950">
                       {portrait && (
                         <img
                           src={portrait}
@@ -165,7 +184,7 @@ export function ResultsOverlay() {
                       <div className="truncate text-xs font-black uppercase text-white">
                         {char.name}
                       </div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-amber-300">
                         {char.element}
                       </div>
                     </div>
@@ -175,7 +194,7 @@ export function ResultsOverlay() {
             </div>
 
             {mySlot === "p1" && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-2">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
                   Rematch Stage (Host)
                 </span>
@@ -187,7 +206,7 @@ export function ResultsOverlay() {
                         key={stage.id}
                         type="button"
                         onClick={() => handleRematchStagePick(stage.id)}
-                        className={`cursor-pointer rounded border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+                        className={`cursor-pointer border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider transition ${
                           active
                             ? "border-amber-400 bg-amber-500/25 text-amber-200"
                             : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:text-white"
@@ -204,19 +223,23 @@ export function ResultsOverlay() {
         )}
 
         {isOnline && !opponentPresent && (
-          <div className="rounded-md border border-rose-400/40 bg-rose-950/60 px-4 py-2 text-xs text-rose-200">
+          <div className="border-l-4 border-rose-500 bg-rose-950/60 px-4 py-2 text-left text-xs text-rose-200">
             Opponent disconnected from the room. Return to Online Lobby for a new challenger.
           </div>
         )}
 
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
+        {/* Action Buttons — always immediately visible & reachable on phones */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           {isOnline ? (
             <>
               <button
                 type="button"
                 disabled={!bothPresentAndConnected || myRematchReady}
-                onClick={() => onlineClient.requestRematch()}
-                className="min-h-11 cursor-pointer border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-7 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => {
+                  getSharedAudio().playUiSelect();
+                  onlineClient.requestRematch();
+                }}
+                className="min-h-10 cursor-pointer border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-6 py-2 text-xs font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:text-sm"
               >
                 {myRematchReady
                   ? "Waiting for Opponent..."
@@ -227,7 +250,7 @@ export function ResultsOverlay() {
               <button
                 type="button"
                 onClick={() => gameBridge.emit("open-online-lobby", undefined)}
-                className="min-h-11 cursor-pointer rounded-lg border border-amber-500/40 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="min-h-10 cursor-pointer border border-amber-500/40 bg-zinc-900 px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 sm:min-h-11 sm:text-sm"
               >
                 Online Lobby
               </button>
@@ -237,7 +260,7 @@ export function ResultsOverlay() {
                   onlineClient.disconnect();
                   gameBridge.emit("return-to-menu", undefined);
                 }}
-                className="min-h-11 cursor-pointer rounded-lg border border-zinc-700 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-zinc-300 transition hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="min-h-10 cursor-pointer border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-zinc-300 transition hover:border-zinc-500 hover:text-white sm:min-h-11 sm:text-sm"
               >
                 Main Menu
               </button>
@@ -247,21 +270,21 @@ export function ResultsOverlay() {
               <button
                 type="button"
                 onClick={() => gameBridge.emit("start-local-match", undefined)}
-                className="min-h-11 cursor-pointer rounded-lg border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-7 py-2.5 text-sm font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:scale-[1.03] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="min-h-10 cursor-pointer border-2 border-amber-300 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-500 px-6 py-2 text-xs font-black uppercase tracking-[0.18em] text-zinc-950 transition hover:brightness-110 sm:min-h-11 sm:text-sm"
               >
                 Rematch (R)
               </button>
               <button
                 type="button"
                 onClick={() => gameBridge.emit("open-character-select", undefined)}
-                className="min-h-11 cursor-pointer rounded-lg border border-amber-500/40 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="min-h-10 cursor-pointer border border-amber-500/40 bg-zinc-900 px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-200 transition hover:border-amber-400 hover:bg-zinc-800 sm:min-h-11 sm:text-sm"
               >
                 Fighters & Arena
               </button>
               <button
                 type="button"
                 onClick={() => gameBridge.emit("return-to-menu", undefined)}
-                className="min-h-11 cursor-pointer rounded-lg border border-zinc-700 bg-zinc-900 px-6 py-2.5 text-sm font-bold uppercase tracking-[0.14em] text-zinc-300 transition hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="min-h-10 cursor-pointer border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-zinc-300 transition hover:border-zinc-500 hover:text-white sm:min-h-11 sm:text-sm"
               >
                 Main Menu
               </button>

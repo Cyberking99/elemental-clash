@@ -18,4 +18,5 @@ body,
 canvas {
   display: block;
   touch-action: none;
+  box-shadow: 0 0 64px rgba(4, 7, 15, 0.85);
 }

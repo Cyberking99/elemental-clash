@@ -29,9 +29,11 @@ export class OnlineLobbyScene extends Phaser.Scene {
     this.renderStage(snap.roomCode ? snap.stageId : selectedStage);
 
     this.unsubscribeLobby = onlineClient.subscribeLobby((nextSnap) => {
-      const targetStage = nextSnap.roomCode
-        ? nextSnap.stageId
-        : useAppStore.getState().selectedStage;
+      const store = useAppStore.getState();
+      if (nextSnap.roomCode && store.selectedStage !== nextSnap.stageId) {
+        store.setSelectedStage(nextSnap.stageId);
+      }
+      const targetStage = nextSnap.roomCode ? nextSnap.stageId : store.selectedStage;
       if (targetStage !== this.renderedStageId) {
         this.renderStage(targetStage);
       }

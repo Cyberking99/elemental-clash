@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH, type ElementType } from "@elemental-clash/shared";
 import { useAppStore } from "../../app/store.js";
+import { onlineClient } from "../../net/onlineClient.js";
 import { gameBridge } from "../bridge.js";
 import { getArenaStage } from "../rendering/stages.js";
 import { getSharedAudio } from "../systems/AudioSystem.js";
@@ -14,6 +15,8 @@ const ELEMENT_GLOW: Record<ElementType, number> = {
 
 export class ResultsScene extends Phaser.Scene {
   private unsubscribeStart: (() => void) | null = null;
+  private unsubscribeOnlineStart: (() => void) | null = null;
+  private unsubscribeOnlineLobby: (() => void) | null = null;
   private unsubscribeSelect: (() => void) | null = null;
   private unsubscribeMenu: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
@@ -61,24 +64,51 @@ export class ResultsScene extends Phaser.Scene {
       this.scene.start("ArenaScene");
     });
 
+    this.unsubscribeOnlineLobby = gameBridge.on("open-online-lobby", () => {
+      audio.playUiSelect();
+      this.scene.start("OnlineLobbyScene");
+    });
+
+    this.unsubscribeOnlineStart = onlineClient.onMatchStart(({ stageId, world }) => {
+      audio.playUiSelect();
+      const store = useAppStore.getState();
+      store.setGameMode("online");
+      store.setSelectedStage(stageId);
+      store.selectCharacter("p1", world.fighters[0].characterId);
+      store.selectCharacter("p2", world.fighters[1].characterId);
+      gameBridge.emit("start-online-match", undefined);
+      this.scene.start("ArenaScene");
+    });
+
     this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
       audio.playUiSelect();
       this.scene.start("CharacterSelectScene");
     });
 
     this.unsubscribeMenu = gameBridge.on("return-to-menu", () => {
+      if (useAppStore.getState().gameMode === "online") {
+        onlineClient.disconnect();
+      }
       audio.playUiSelect();
       this.scene.start("MenuScene");
     });
 
     this.onKeyDown = (event: KeyboardEvent) => {
+      const mode = useAppStore.getState().gameMode;
       if (event.code === "KeyR" || event.code === "Enter") {
         event.preventDefault();
         audio.playUiSelect();
-        this.scene.start("ArenaScene");
+        if (mode === "online") {
+          onlineClient.requestRematch();
+        } else {
+          this.scene.start("ArenaScene");
+        }
       } else if (event.code === "Escape") {
         event.preventDefault();
         audio.playUiSelect();
+        if (mode === "online") {
+          onlineClient.disconnect();
+        }
         this.scene.start("MenuScene");
       }
     };
@@ -92,6 +122,14 @@ export class ResultsScene extends Phaser.Scene {
     if (this.unsubscribeStart) {
       this.unsubscribeStart();
       this.unsubscribeStart = null;
+    }
+    if (this.unsubscribeOnlineStart) {
+      this.unsubscribeOnlineStart();
+      this.unsubscribeOnlineStart = null;
+    }
+    if (this.unsubscribeOnlineLobby) {
+      this.unsubscribeOnlineLobby();
+      this.unsubscribeOnlineLobby = null;
     }
     if (this.unsubscribeSelect) {
       this.unsubscribeSelect();

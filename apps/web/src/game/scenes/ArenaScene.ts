@@ -1,5 +1,10 @@
 import Phaser from "phaser";
-import type { ArenaWorldState } from "@elemental-clash/game-core";
+import {
+  EMPTY_PLAYER_INPUT,
+  type ArenaWorldState,
+  type CombatEvent,
+} from "@elemental-clash/game-core";
+import type { NetPlayerInput } from "@elemental-clash/shared";
 import { gameBridge } from "../bridge.js";
 import { PlaceholderFighterView } from "../entities/PlaceholderFighterView.js";
 import { ArenaRenderer } from "../rendering/ArenaRenderer.js";
@@ -10,6 +15,7 @@ import { HUDSystem } from "../systems/HUDSystem.js";
 import { InputSystem } from "../systems/InputSystem.js";
 import { SimulationLoop } from "../systems/SimulationLoop.js";
 import { useAppStore } from "../../app/store.js";
+import { onlineClient, type ServerStateSnapshot } from "../../net/onlineClient.js";
 
 const RESULTS_TRANSITION_DELAY_MS = 2550;
 
@@ -30,8 +36,14 @@ export class ArenaScene extends Phaser.Scene {
   private unsubscribePause: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
   private unsubscribeBindings: (() => void) | null = null;
+  private unsubscribeOnlineState: (() => void) | null = null;
+  private unsubscribeOnlineLeft: (() => void) | null = null;
+  private unsubscribeOnlineLobby: (() => void) | null = null;
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private paused = false;
+  private isOnlineMode = false;
+  private pendingOnlineSnapshot: ServerStateSnapshot | null = null;
+  private pendingOnlineEvents: CombatEvent[] = [];
   private announcedMatchEnd = false;
   private resultsCountdownMs: number | null = null;
   private prevFighterStates: [string, string] = ["IDLE", "IDLE"];
@@ -56,8 +68,17 @@ export class ArenaScene extends Phaser.Scene {
       cpuDifficulty,
     } = useAppStore.getState();
     this.paused = false;
+    this.isOnlineMode = gameMode === "online";
+    this.pendingOnlineSnapshot = null;
+    this.pendingOnlineEvents = [];
     this.announcedMatchEnd = false;
     this.resultsCountdownMs = null;
+
+    const onlineWorld = this.isOnlineMode ? onlineClient.getActiveWorld() : null;
+    if (this.isOnlineMode && !onlineWorld) {
+      this.scene.start("OnlineLobbyScene");
+      return;
+    }
 
     this.inputSystem = new InputSystem(keyBindings);
     this.simulation = new SimulationLoop(
@@ -68,13 +89,21 @@ export class ArenaScene extends Phaser.Scene {
         startInCountdown: true,
       },
       gameMode === "solo" ? { slot: "p2", difficulty: cpuDifficulty } : undefined,
+      onlineWorld ?? undefined,
     );
 
     const initialWorld = this.simulation.getWorld();
     this.arenaRenderer = new ArenaRenderer(this, initialWorld.arena, selectedStage);
     this.arenaRenderer.renderStaticBackdrop();
 
-    const p2Tag = gameMode === "solo" ? `CPU (${cpuDifficulty.toUpperCase()})` : "P2";
+    const mySlot = onlineClient.getSnapshot().mySlot;
+    const p2Tag = this.isOnlineMode
+      ? mySlot === "p2"
+        ? "YOU · P2"
+        : "ONLINE · P2"
+      : gameMode === "solo"
+        ? `CPU (${cpuDifficulty.toUpperCase()})`
+        : "P2";
     this.hudSystem = new HUDSystem(this, initialWorld, p2Tag);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
@@ -99,8 +128,26 @@ export class ArenaScene extends Phaser.Scene {
     gameBridge.emit("scene-changed", { scene: "ArenaScene" });
 
     this.unsubscribeMenu = gameBridge.on("return-to-menu", () => {
+      if (this.isOnlineMode) {
+        onlineClient.disconnect();
+      }
       this.scene.start("MenuScene");
     });
+
+    if (this.isOnlineMode) {
+      this.unsubscribeOnlineState = onlineClient.onServerState((snapshot) => {
+        this.pendingOnlineSnapshot = snapshot;
+        if (snapshot.events.length > 0) {
+          this.pendingOnlineEvents.push(...snapshot.events);
+        }
+      });
+      this.unsubscribeOnlineLeft = onlineClient.onOpponentLeft(() => {
+        this.scene.start("OnlineLobbyScene");
+      });
+      this.unsubscribeOnlineLobby = gameBridge.on("open-online-lobby", () => {
+        this.scene.start("OnlineLobbyScene");
+      });
+    }
 
     this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
       this.scene.start("CharacterSelectScene");
@@ -162,7 +209,7 @@ export class ArenaScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (
-      this.paused ||
+      (this.paused && !this.isOnlineMode) ||
       !this.inputSystem ||
       !this.simulation ||
       !this.fighterViews ||
@@ -173,8 +220,38 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
 
-    const inputs = this.inputSystem.sampleInputs();
-    const { world, events } = this.simulation.step(delta, inputs);
+    let world: ArenaWorldState;
+    let events: CombatEvent[];
+    let canEmitMatchEnd = true;
+
+    if (this.isOnlineMode) {
+      const mySlot = onlineClient.getSnapshot().mySlot ?? "p1";
+      const myInput: NetPlayerInput = this.paused
+        ? EMPTY_PLAYER_INPUT
+        : this.inputSystem.sampleInputs().p1;
+      onlineClient.sendInput(myInput);
+
+      if (this.pendingOnlineSnapshot) {
+        this.simulation.replaceWorld(this.pendingOnlineSnapshot.world);
+        world = this.pendingOnlineSnapshot.world;
+        this.pendingOnlineSnapshot = null;
+        events = this.pendingOnlineEvents.splice(0);
+      } else {
+        const predicted = this.simulation.step(delta, {
+          p1: mySlot === "p1" ? myInput : EMPTY_PLAYER_INPUT,
+          p2: mySlot === "p2" ? myInput : EMPTY_PLAYER_INPUT,
+        });
+        world = predicted.world;
+        // Authoritative combat events come strictly from server snapshots.
+        events = [];
+        canEmitMatchEnd = false;
+      }
+    } else {
+      const inputs = this.inputSystem.sampleInputs();
+      const stepped = this.simulation.step(delta, inputs);
+      world = stepped.world;
+      events = [...stepped.events];
+    }
 
     const isVictoryPhase =
       world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER";
@@ -192,7 +269,12 @@ export class ArenaScene extends Phaser.Scene {
     this.audioSystem?.handleCombatEvents(events, world.arena.width);
     this.updateDynamicAudioCues(world);
 
-    if (!this.announcedMatchEnd && world.roundPhase === "MATCH_OVER" && world.winnerSlot !== null) {
+    if (
+      canEmitMatchEnd &&
+      !this.announcedMatchEnd &&
+      world.roundPhase === "MATCH_OVER" &&
+      world.winnerSlot !== null
+    ) {
       this.announcedMatchEnd = true;
       this.resultsCountdownMs = RESULTS_TRANSITION_DELAY_MS;
       const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
@@ -377,6 +459,20 @@ export class ArenaScene extends Phaser.Scene {
       this.unsubscribeBindings();
       this.unsubscribeBindings = null;
     }
+    if (this.unsubscribeOnlineState) {
+      this.unsubscribeOnlineState();
+      this.unsubscribeOnlineState = null;
+    }
+    if (this.unsubscribeOnlineLeft) {
+      this.unsubscribeOnlineLeft();
+      this.unsubscribeOnlineLeft = null;
+    }
+    if (this.unsubscribeOnlineLobby) {
+      this.unsubscribeOnlineLobby();
+      this.unsubscribeOnlineLobby = null;
+    }
+    this.pendingOnlineSnapshot = null;
+    this.pendingOnlineEvents = [];
     if (this.handleUtilityKey) {
       window.removeEventListener("keydown", this.handleUtilityKey);
       this.handleUtilityKey = null;

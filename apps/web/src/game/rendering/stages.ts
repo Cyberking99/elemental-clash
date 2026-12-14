@@ -1,4 +1,6 @@
-export type StageId = "sanctuary" | "sky-spire";
+import type { StageId } from "@elemental-clash/shared";
+
+export type { StageId };
 
 export interface StagePropSpec {
   readonly textureKey: string;

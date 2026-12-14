@@ -5,6 +5,7 @@ import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { getSharedAudio } from "../game/systems/AudioSystem.js";
 import { CharacterSelectOverlay } from "./CharacterSelectOverlay.js";
+import { OnlineLobbyOverlay } from "./OnlineLobbyOverlay.js";
 import { PauseModal } from "./PauseModal.js";
 import { ResultsOverlay } from "./ResultsOverlay.js";
 import { SettingsModal } from "./SettingsModal.js";
@@ -17,7 +18,7 @@ function blurAfterClick(handler: () => void) {
 }
 
 interface MenuCommand {
-  readonly id: "solo" | "local" | "settings";
+  readonly id: "solo" | "online" | "local" | "settings";
   readonly title: string;
   readonly subtitle: string;
   readonly accentClass: string;
@@ -29,6 +30,12 @@ const MENU_COMMANDS: readonly MenuCommand[] = [
     title: "Solo Tower · vs CPU",
     subtitle: "Challenge adaptive AI across Easy, Normal & Hard tiers",
     accentClass: "border-amber-400 from-amber-500/30 via-orange-500/15",
+  },
+  {
+    id: "online",
+    title: "Online Versus · Live 1v1",
+    subtitle: "Quick Match or 4-letter Room Code on Cloudflare Edge",
+    accentClass: "border-emerald-400 from-emerald-500/25 via-teal-500/10",
   },
   {
     id: "local",
@@ -56,6 +63,9 @@ function MainMenuOverlay() {
     if (id === "solo") {
       setGameMode("solo");
       gameBridge.emit("open-character-select", undefined);
+    } else if (id === "online") {
+      setGameMode("online");
+      gameBridge.emit("open-online-lobby", undefined);
     } else if (id === "local") {
       setGameMode("local");
       gameBridge.emit("open-character-select", undefined);
@@ -223,6 +233,7 @@ export function HudOverlay() {
   return (
     <>
       {activeScene === "MenuScene" && <MainMenuOverlay />}
+      {activeScene === "OnlineLobbyScene" && <OnlineLobbyOverlay />}
       {activeScene === "CharacterSelectScene" && <CharacterSelectOverlay />}
       {activeScene === "ResultsScene" && <ResultsOverlay />}
 

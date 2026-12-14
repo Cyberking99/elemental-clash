@@ -30,14 +30,23 @@ export class SimulationLoop {
   private world: ArenaWorldState;
   private accumulator = 0;
 
-  constructor(options: CreateArenaWorldOptions = {}, cpuOpponent?: CpuOpponentConfig) {
+  constructor(
+    options: CreateArenaWorldOptions = {},
+    cpuOpponent?: CpuOpponentConfig,
+    initialWorld?: ArenaWorldState,
+  ) {
     this.initialOptions = options;
     this.cpuOpponent = cpuOpponent;
-    this.world = createInitialArenaWorld(options);
+    this.world = initialWorld ?? createInitialArenaWorld(options);
   }
 
   getWorld(): ArenaWorldState {
     return this.world;
+  }
+
+  replaceWorld(world: ArenaWorldState): void {
+    this.world = world;
+    this.accumulator = 0;
   }
 
   reset(): ArenaWorldState {

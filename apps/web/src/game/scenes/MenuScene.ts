@@ -14,6 +14,7 @@ interface AmbientOrb {
 
 export class MenuScene extends Phaser.Scene {
   private unsubscribeSelect: (() => void) | null = null;
+  private unsubscribeOnline: (() => void) | null = null;
   private unsubscribeStart: (() => void) | null = null;
   private unsubscribeAudio: (() => void) | null = null;
   private onKeyDown: ((event: KeyboardEvent) => void) | null = null;
@@ -41,6 +42,11 @@ export class MenuScene extends Phaser.Scene {
     this.unsubscribeSelect = gameBridge.on("open-character-select", () => {
       audio.playUiSelect();
       this.scene.start("CharacterSelectScene");
+    });
+
+    this.unsubscribeOnline = gameBridge.on("open-online-lobby", () => {
+      audio.playUiSelect();
+      this.scene.start("OnlineLobbyScene");
     });
 
     this.unsubscribeStart = gameBridge.on("start-local-match", () => {
@@ -142,6 +148,10 @@ export class MenuScene extends Phaser.Scene {
     if (this.unsubscribeSelect) {
       this.unsubscribeSelect();
       this.unsubscribeSelect = null;
+    }
+    if (this.unsubscribeOnline) {
+      this.unsubscribeOnline();
+      this.unsubscribeOnline = null;
     }
     if (this.unsubscribeStart) {
       this.unsubscribeStart();

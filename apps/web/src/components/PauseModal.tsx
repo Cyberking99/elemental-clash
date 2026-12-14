@@ -3,6 +3,7 @@ import { getCharacterDefinition } from "@elemental-clash/game-core";
 import { useAppStore } from "../app/store.js";
 import { gameBridge } from "../game/bridge.js";
 import { getArenaStage } from "../game/rendering/stages.js";
+import { onlineClient } from "../net/onlineClient.js";
 
 export function PauseModal() {
   const activeScene = useAppStore((state) => state.activeScene);
@@ -31,6 +32,7 @@ export function PauseModal() {
   const stage = getArenaStage(selectedStage);
   const p1 = keyBindings.p1;
   const p2 = keyBindings.p2;
+  const isOnline = gameMode === "online";
 
   const resume = () => {
     setPaused(false);
@@ -53,11 +55,21 @@ export function PauseModal() {
           <div className="flex flex-col justify-between border-b border-amber-500/20 p-6 md:col-span-5 md:border-b-0 md:border-r">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-amber-400/90">
-                {stage.name} · {gameMode === "solo" ? `CPU ${cpuDifficulty}` : "Local 2P"}
+                {stage.name} ·{" "}
+                {isOnline
+                  ? "Online 1v1"
+                  : gameMode === "solo"
+                    ? `CPU ${cpuDifficulty}`
+                    : "Local 2P"}
               </div>
               <h2 className="mt-1 text-3xl font-black uppercase tracking-[0.12em] text-white">
-                PAUSED
+                {isOnline ? "OPTIONS" : "PAUSED"}
               </h2>
+              {isOnline && (
+                <p className="mt-1 text-[11px] text-emerald-300/90">
+                  Match stays live in the background while menus are open.
+                </p>
+              )}
               <div className="mt-2 h-px w-24 bg-gradient-to-r from-amber-400 to-transparent" />
 
               <div className="mt-6 flex flex-col gap-2.5">
@@ -72,29 +84,33 @@ export function PauseModal() {
                   </kbd>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaused(false);
-                    gameBridge.emit("set-paused", { paused: false });
-                    gameBridge.emit("reset-arena", undefined);
-                  }}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between border-l-4 border-zinc-700 bg-zinc-900/70 px-4 py-2.5 text-left text-sm font-bold uppercase tracking-[0.14em] text-zinc-200 transition hover:border-amber-400 hover:bg-zinc-800/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                >
-                  <span>Restart Match</span>
-                </button>
+                {!isOnline && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaused(false);
+                        gameBridge.emit("set-paused", { paused: false });
+                        gameBridge.emit("reset-arena", undefined);
+                      }}
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between border-l-4 border-zinc-700 bg-zinc-900/70 px-4 py-2.5 text-left text-sm font-bold uppercase tracking-[0.14em] text-zinc-200 transition hover:border-amber-400 hover:bg-zinc-800/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    >
+                      <span>Restart Match</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaused(false);
-                    gameBridge.emit("set-paused", { paused: false });
-                    gameBridge.emit("open-character-select", undefined);
-                  }}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between border-l-4 border-zinc-700 bg-zinc-900/70 px-4 py-2.5 text-left text-sm font-bold uppercase tracking-[0.14em] text-zinc-200 transition hover:border-amber-400 hover:bg-zinc-800/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                >
-                  <span>Fighters & Arena</span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaused(false);
+                        gameBridge.emit("set-paused", { paused: false });
+                        gameBridge.emit("open-character-select", undefined);
+                      }}
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between border-l-4 border-zinc-700 bg-zinc-900/70 px-4 py-2.5 text-left text-sm font-bold uppercase tracking-[0.14em] text-zinc-200 transition hover:border-amber-400 hover:bg-zinc-800/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    >
+                      <span>Fighters & Arena</span>
+                    </button>
+                  </>
+                )}
 
                 <button
                   type="button"
@@ -143,13 +159,16 @@ export function PauseModal() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (isOnline) {
+                      onlineClient.disconnect();
+                    }
                     setPaused(false);
                     gameBridge.emit("set-paused", { paused: false });
                     gameBridge.emit("return-to-menu", undefined);
                   }}
                   className="mt-2 flex min-h-10 w-full cursor-pointer items-center justify-between border-l-4 border-rose-500/50 bg-rose-950/25 px-4 py-2 text-left text-xs font-bold uppercase tracking-[0.16em] text-rose-200 transition hover:border-rose-400 hover:bg-rose-950/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                 >
-                  <span>Exit to Main Menu</span>
+                  <span>{isOnline ? "Leave Online Match" : "Exit to Main Menu"}</span>
                 </button>
               </div>
             </div>

@@ -58,6 +58,7 @@ interface AppUiState {
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
   platformPlayer: PlatformPlayerInfo | null;
+  pendingRoomCode: string | null;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   setPaused: (paused: boolean) => void;
@@ -75,6 +76,7 @@ interface AppUiState {
   selectCharacter: (slot: PlayerSlot, characterId: CharacterId) => void;
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
   setPlatformPlayer: (player: PlatformPlayerInfo | null) => void;
+  setPendingRoomCode: (code: string | null) => void;
 }
 
 /**
@@ -98,6 +100,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   },
   matchSummary: null,
   platformPlayer: null,
+  pendingRoomCode: null,
   keyBindings: initialPersisted.keyBindings ?? DEFAULT_KEY_BINDINGS,
   setActiveScene: (scene) =>
     set((state) => ({
@@ -166,4 +169,5 @@ export const useAppStore = create<AppUiState>((set, get) => ({
     })),
   setMatchSummary: (summary) => set({ matchSummary: summary }),
   setPlatformPlayer: (player) => set({ platformPlayer: player }),
+  setPendingRoomCode: (pendingRoomCode) => set({ pendingRoomCode }),
 }));

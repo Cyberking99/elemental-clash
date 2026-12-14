@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isValidRoomCode, normalizeRoomCode } from "@elemental-clash/shared";
 import { gameBridge } from "../game/bridge.js";
 import { useAppStore } from "../app/store.js";
 import {
@@ -11,6 +12,8 @@ export function useGameBridge(): void {
   const setActiveScene = useAppStore((state) => state.setActiveScene);
   const setMatchSummary = useAppStore((state) => state.setMatchSummary);
   const setPlatformPlayer = useAppStore((state) => state.setPlatformPlayer);
+  const setGameMode = useAppStore((state) => state.setGameMode);
+  const setPendingRoomCode = useAppStore((state) => state.setPendingRoomCode);
   const setAudioMuted = useAppStore((state) => state.setAudioMuted);
 
   useEffect(() => {
@@ -29,6 +32,20 @@ export function useGameBridge(): void {
       setActiveScene(scene);
       if (scene === "MenuScene") {
         signalOpenGameReady();
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          const inviteCode = params.get("room");
+          if (inviteCode && isValidRoomCode(inviteCode)) {
+            const clean = normalizeRoomCode(inviteCode);
+            params.delete("room");
+            const nextSearch = params.toString();
+            const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+            window.history.replaceState(null, "", nextUrl);
+            setPendingRoomCode(clean);
+            setGameMode("online");
+            gameBridge.emit("open-online-lobby", undefined);
+          }
+        }
       }
     });
     const offMatchEnded = gameBridge.on("match-ended", (summary) => {
@@ -41,6 +58,9 @@ export function useGameBridge(): void {
     const offStart = gameBridge.on("start-local-match", () => {
       setMatchSummary(null);
     });
+    const offOnlineStart = gameBridge.on("start-online-match", () => {
+      setMatchSummary(null);
+    });
 
     return () => {
       offPlatform();
@@ -48,6 +68,14 @@ export function useGameBridge(): void {
       offMatchEnded();
       offReset();
       offStart();
+      offOnlineStart();
     };
-  }, [setActiveScene, setMatchSummary, setPlatformPlayer, setAudioMuted]);
+  }, [
+    setActiveScene,
+    setMatchSummary,
+    setPlatformPlayer,
+    setGameMode,
+    setPendingRoomCode,
+    setAudioMuted,
+  ]);
 }

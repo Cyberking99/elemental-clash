@@ -4,6 +4,7 @@ import { BootScene } from "./scenes/BootScene.js";
 import { PreloadScene } from "./scenes/PreloadScene.js";
 import { MenuScene } from "./scenes/MenuScene.js";
 import { CharacterSelectScene } from "./scenes/CharacterSelectScene.js";
+import { OnlineLobbyScene } from "./scenes/OnlineLobbyScene.js";
 import { ArenaScene } from "./scenes/ArenaScene.js";
 import { ResultsScene } from "./scenes/ResultsScene.js";
 
@@ -29,6 +30,7 @@ export function createPhaserConfig(parent: HTMLElement): Phaser.Types.Core.GameC
       PreloadScene,
       MenuScene,
       CharacterSelectScene,
+      OnlineLobbyScene,
       ArenaScene,
       ResultsScene,
     ],

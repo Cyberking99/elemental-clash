@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short-landscape (@media (orientation: landscape) and (max-height: 560px));
+
 html,
 body,
 #root {

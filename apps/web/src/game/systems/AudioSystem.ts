@@ -109,6 +109,15 @@ export class AudioSystem {
         window.speechSynthesis.addEventListener?.("voiceschanged", this.voicesHandler);
       }
       this.unlockBound = () => {
+        // On iOS Safari 17+, route audio to playback session so silent switch does not mute SFX
+        try {
+          const nav = navigator as Navigator & { audioSession?: { type: string } };
+          if (nav.audioSession && nav.audioSession.type !== "playback") {
+            nav.audioSession.type = "playback";
+          }
+        } catch {
+          // Ignore unsupported browsers
+        }
         const ctx = this.ensureContext();
         if (ctx) {
           this.decodeAllAvailable();
@@ -118,7 +127,13 @@ export class AudioSystem {
         }
       };
       window.addEventListener("pointerdown", this.unlockBound, { passive: true });
+      window.addEventListener("touchstart", this.unlockBound, { passive: true });
       window.addEventListener("keydown", this.unlockBound, { passive: true });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && this.ctx && this.ctx.state !== "running") {
+          void this.ctx.resume().catch(() => {});
+        }
+      });
     }
   }
 

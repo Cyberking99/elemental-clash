@@ -12,6 +12,7 @@ export function PauseModal() {
   const debugHitboxes = useAppStore((state) => state.debugHitboxes);
   const audioMuted = useAppStore((state) => state.audioMuted);
   const audioVolume = useAppStore((state) => state.audioVolume);
+  const touchControlsMode = useAppStore((state) => state.touchControlsMode);
   const gameMode = useAppStore((state) => state.gameMode);
   const cpuDifficulty = useAppStore((state) => state.cpuDifficulty);
   const selectedCharacters = useAppStore((state) => state.selectedCharacters);
@@ -21,6 +22,7 @@ export function PauseModal() {
   const setPaused = useAppStore((state) => state.setPaused);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
+  const setTouchControlsMode = useAppStore((state) => state.setTouchControlsMode);
   const toggleMute = useAppStore((state) => state.toggleMute);
 
   if (activeScene !== "ArenaScene" || !paused || settingsOpen) {
@@ -155,6 +157,22 @@ export function PauseModal() {
                     Hitboxes: {debugHitboxes ? "On" : "Off"}
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const order = ["auto", "on", "off"] as const;
+                    const next = order[(order.indexOf(touchControlsMode) + 1) % order.length]!;
+                    setTouchControlsMode(next);
+                  }}
+                  className={`min-h-10 w-full cursor-pointer rounded border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    touchControlsMode === "on"
+                      ? "border-emerald-400/60 bg-emerald-950/50 text-emerald-200"
+                      : "border-zinc-700 bg-zinc-900/90 text-zinc-200 hover:border-zinc-500"
+                  }`}
+                >
+                  Touch Controls: {touchControlsMode.toUpperCase()}
+                </button>
 
                 <button
                   type="button"

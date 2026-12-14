@@ -15,8 +15,10 @@ export function SettingsModal() {
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
   const audioMuted = useAppStore((state) => state.audioMuted);
   const audioVolume = useAppStore((state) => state.audioVolume);
+  const touchControlsMode = useAppStore((state) => state.touchControlsMode);
   const toggleMute = useAppStore((state) => state.toggleMute);
   const setAudioVolume = useAppStore((state) => state.setAudioVolume);
+  const setTouchControlsMode = useAppStore((state) => state.setTouchControlsMode);
   const keyBindings = useAppStore((state) => state.keyBindings);
   const rebindKey = useAppStore((state) => state.rebindKey);
   const resetKeyBindings = useAppStore((state) => state.resetKeyBindings);
@@ -121,6 +123,26 @@ export function SettingsModal() {
               className="w-36 accent-amber-400"
             />
           </label>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+              Touch Pad
+            </span>
+            {(["auto", "on", "off"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setTouchControlsMode(mode)}
+                className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase transition ${
+                  touchControlsMode === mode
+                    ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                    : "border-slate-700 bg-slate-800 text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* P1 & P2 Keybindings */}

@@ -12,6 +12,7 @@ import {
 } from "@elemental-clash/shared";
 import type { CharacterId } from "@elemental-clash/game-core";
 import type { StageId } from "../game/rendering/stages.js";
+import type { TouchControlsMode } from "../game/systems/VirtualInputState.js";
 import type { PlatformPlayerInfo } from "../platform/opengame.js";
 
 const STORAGE_KEY = "elemental-clash-settings-v1";
@@ -20,6 +21,7 @@ interface PersistedSettings {
   audioMuted?: boolean;
   audioVolume?: number;
   keyBindings?: TwoPlayerKeyBindings;
+  touchControlsMode?: TouchControlsMode;
 }
 
 function loadPersistedSettings(): PersistedSettings {
@@ -59,6 +61,7 @@ interface AppUiState {
   matchSummary: MatchSummaryPayload | null;
   platformPlayer: PlatformPlayerInfo | null;
   pendingRoomCode: string | null;
+  touchControlsMode: TouchControlsMode;
   keyBindings: TwoPlayerKeyBindings;
   setActiveScene: (scene: GameSceneKey) => void;
   setPaused: (paused: boolean) => void;
@@ -77,6 +80,7 @@ interface AppUiState {
   setMatchSummary: (summary: MatchSummaryPayload | null) => void;
   setPlatformPlayer: (player: PlatformPlayerInfo | null) => void;
   setPendingRoomCode: (code: string | null) => void;
+  setTouchControlsMode: (mode: TouchControlsMode) => void;
 }
 
 /**
@@ -101,6 +105,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   matchSummary: null,
   platformPlayer: null,
   pendingRoomCode: null,
+  touchControlsMode: initialPersisted.touchControlsMode ?? "auto",
   keyBindings: initialPersisted.keyBindings ?? DEFAULT_KEY_BINDINGS,
   setActiveScene: (scene) =>
     set((state) => ({
@@ -120,6 +125,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
         audioMuted,
         audioVolume: state.audioVolume,
         keyBindings: state.keyBindings,
+        touchControlsMode: state.touchControlsMode,
       });
       return { audioMuted };
     }),
@@ -134,6 +140,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
         audioMuted: state.audioMuted,
         audioVolume: clamped,
         keyBindings: state.keyBindings,
+        touchControlsMode: state.touchControlsMode,
       });
       return { audioVolume: clamped };
     }),
@@ -144,6 +151,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       audioMuted: get().audioMuted,
       audioVolume: get().audioVolume,
       keyBindings: next,
+      touchControlsMode: get().touchControlsMode,
     });
     return next;
   },
@@ -157,6 +165,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
       audioMuted: get().audioMuted,
       audioVolume: get().audioVolume,
       keyBindings: defaults,
+      touchControlsMode: get().touchControlsMode,
     });
     return defaults;
   },
@@ -170,4 +179,14 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   setMatchSummary: (summary) => set({ matchSummary: summary }),
   setPlatformPlayer: (player) => set({ platformPlayer: player }),
   setPendingRoomCode: (pendingRoomCode) => set({ pendingRoomCode }),
+  setTouchControlsMode: (touchControlsMode) =>
+    set((state) => {
+      savePersistedSettings({
+        audioMuted: state.audioMuted,
+        audioVolume: state.audioVolume,
+        keyBindings: state.keyBindings,
+        touchControlsMode,
+      });
+      return { touchControlsMode };
+    }),
 }));

@@ -9,6 +9,7 @@ import { OnlineLobbyOverlay } from "./OnlineLobbyOverlay.js";
 import { PauseModal } from "./PauseModal.js";
 import { ResultsOverlay } from "./ResultsOverlay.js";
 import { SettingsModal } from "./SettingsModal.js";
+import { TouchControlsOverlay } from "./TouchControlsOverlay.js";
 
 function blurAfterClick(handler: () => void) {
   return (event: MouseEvent<HTMLButtonElement>) => {
@@ -256,6 +257,7 @@ export function HudOverlay() {
         </div>
       )}
 
+      <TouchControlsOverlay />
       <PauseModal />
       <SettingsModal />
     </>

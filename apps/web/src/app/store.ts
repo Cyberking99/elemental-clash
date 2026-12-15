@@ -50,6 +50,8 @@ function savePersistedSettings(data: PersistedSettings): void {
 
 const initialPersisted = loadPersistedSettings();
 
+export type TrainingDummyMode = "stand" | "guard" | "cpu";
+
 interface AppUiState {
   activeScene: GameSceneKey;
   paused: boolean;
@@ -60,6 +62,7 @@ interface AppUiState {
   audioVolume: number;
   gameMode: GameMode;
   cpuDifficulty: CpuDifficulty;
+  trainingDummyMode: TrainingDummyMode;
   selectedStage: StageId;
   selectedCharacters: Record<PlayerSlot, CharacterId>;
   matchSummary: MatchSummaryPayload | null;
@@ -78,6 +81,7 @@ interface AppUiState {
   setAudioVolume: (volume: number) => void;
   setGameMode: (mode: GameMode) => void;
   setCpuDifficulty: (difficulty: CpuDifficulty) => void;
+  setTrainingDummyMode: (mode: TrainingDummyMode) => void;
   setSelectedStage: (stage: StageId) => void;
   rebindKey: (slot: PlayerSlot, action: InputActionName, code: string) => TwoPlayerKeyBindings;
   applyControlPreset: (preset: ControlPreset) => TwoPlayerKeyBindings;
@@ -104,6 +108,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   audioVolume: initialPersisted.audioVolume ?? 0.7,
   gameMode: "solo",
   cpuDifficulty: "normal",
+  trainingDummyMode: "stand",
   selectedStage: "sanctuary",
   selectedCharacters: {
     p1: "kael",
@@ -141,6 +146,7 @@ export const useAppStore = create<AppUiState>((set, get) => ({
   setAudioMuted: (audioMuted) => set({ audioMuted }),
   setGameMode: (gameMode) => set({ gameMode }),
   setCpuDifficulty: (cpuDifficulty) => set({ cpuDifficulty }),
+  setTrainingDummyMode: (trainingDummyMode) => set({ trainingDummyMode }),
   setSelectedStage: (selectedStage) => set({ selectedStage }),
   setAudioVolume: (volume) =>
     set((state) => {

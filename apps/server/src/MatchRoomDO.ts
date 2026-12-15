@@ -30,7 +30,7 @@ interface SocketAttachment {
 }
 
 const VALID_CHARACTERS = new Set<string>(CHARACTER_LIST.map((c) => c.id));
-const VALID_STAGES = new Set<string>(["sanctuary", "sky-spire"]);
+const VALID_STAGES = new Set<string>(["sanctuary", "sky-spire", "volcanic-forge"]);
 
 function sanitizeCharacter(id: unknown, fallback: CharacterId): CharacterId {
   return typeof id === "string" && VALID_CHARACTERS.has(id) ? (id as CharacterId) : fallback;

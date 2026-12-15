@@ -8,8 +8,8 @@ export const MAX_FRAME_DELTA_SECONDS = 0.1;
 export type PlayerSlot = "p1" | "p2";
 export type ElementType = "fire" | "water" | "earth" | "air";
 export type CharacterId = "kael" | "mira" | "doran" | "aeris";
-export type StageId = "sanctuary" | "sky-spire";
-export type GameMode = "solo" | "local" | "online";
+export type StageId = "sanctuary" | "sky-spire" | "volcanic-forge";
+export type GameMode = "solo" | "local" | "online" | "training";
 export type CpuDifficulty = "easy" | "normal" | "hard";
 
 export interface ArenaBoundsConfig {

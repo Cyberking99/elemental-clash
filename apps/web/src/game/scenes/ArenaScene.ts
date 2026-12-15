@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import {
+  computeCpuInput,
   EMPTY_PLAYER_INPUT,
   type ArenaWorldState,
   type CombatEvent,
@@ -17,6 +18,7 @@ import { SimulationLoop } from "../systems/SimulationLoop.js";
 import { useAppStore } from "../../app/store.js";
 import { onlineClient, type ServerStateSnapshot } from "../../net/onlineClient.js";
 import { OnlineReconciler } from "../../net/onlineReconciler.js";
+import { unlockAchievement } from "../../platform/opengame.js";
 
 const RESULTS_TRANSITION_DELAY_MS = 2550;
 
@@ -43,6 +45,8 @@ export class ArenaScene extends Phaser.Scene {
   private handleUtilityKey: ((event: KeyboardEvent) => void) | null = null;
   private paused = false;
   private isOnlineMode = false;
+  private isTrainingMode = false;
+  private trainingDummyIdleFrames = 0;
   private readonly onlineReconciler = new OnlineReconciler();
   private pendingOnlineSnapshot: ServerStateSnapshot | null = null;
   private pendingOnlineEvents: CombatEvent[] = [];
@@ -71,6 +75,8 @@ export class ArenaScene extends Phaser.Scene {
     } = useAppStore.getState();
     this.paused = false;
     this.isOnlineMode = gameMode === "online";
+    this.isTrainingMode = gameMode === "training";
+    this.trainingDummyIdleFrames = 0;
     this.onlineReconciler.reset();
     this.pendingOnlineSnapshot = null;
     this.pendingOnlineEvents = [];
@@ -89,7 +95,7 @@ export class ArenaScene extends Phaser.Scene {
         p1CharacterId: selectedCharacters.p1,
         p2CharacterId: selectedCharacters.p2,
         roundsToWin: 2,
-        startInCountdown: true,
+        startInCountdown: !this.isTrainingMode,
       },
       gameMode === "solo" ? { slot: "p2", difficulty: cpuDifficulty } : undefined,
       onlineWorld ?? undefined,
@@ -106,9 +112,11 @@ export class ArenaScene extends Phaser.Scene {
       : "P1";
     const p2Tag = this.isOnlineMode
       ? (onlineSnap.players.p2?.name ?? (mySlot === "p2" ? "YOU · P2" : "ONLINE · P2")).toUpperCase()
-      : gameMode === "solo"
-        ? `CPU (${cpuDifficulty.toUpperCase()})`
-        : "P2";
+      : this.isTrainingMode
+        ? "TRAINING DUMMY"
+        : gameMode === "solo"
+          ? `CPU (${cpuDifficulty.toUpperCase()})`
+          : "P2";
     this.hudSystem = new HUDSystem(this, initialWorld, p2Tag, p1Tag);
     this.effectsSystem = new EffectsSystem(this, initialWorld.arena);
     this.effectsSystem.setDebugEnabled(debugHitboxes);
@@ -270,6 +278,23 @@ export class ArenaScene extends Phaser.Scene {
         canEmitMatchEnd = false;
       }
       this.onlineReconciler.decayVisualOffsets(delta);
+    } else if (this.isTrainingMode) {
+      const sampled = this.inputSystem.sampleInputs();
+      const dummyMode = useAppStore.getState().trainingDummyMode;
+      const dummyInput =
+        dummyMode === "guard"
+          ? { ...EMPTY_PLAYER_INPUT, block: true }
+          : dummyMode === "cpu"
+            ? computeCpuInput(this.simulation.getWorld(), "p2", "normal")
+            : EMPTY_PLAYER_INPUT;
+      const stepped = this.simulation.step(delta, { p1: sampled.p1, p2: dummyInput });
+      const adjusted = this.applyTrainingRules(stepped.world, stepped.ticksStepped);
+      if (adjusted !== stepped.world) {
+        this.simulation.replaceWorld(adjusted, true);
+      }
+      world = adjusted;
+      events = [...stepped.events];
+      canEmitMatchEnd = false;
     } else {
       const inputs = this.inputSystem.sampleInputs();
       const stepped = this.simulation.step(delta, inputs);
@@ -296,6 +321,9 @@ export class ArenaScene extends Phaser.Scene {
     this.cameraSystem.handleCombatEvents(events);
     this.audioSystem?.handleCombatEvents(events, world.arena.width);
     this.updateDynamicAudioCues(world);
+    if (!this.isTrainingMode) {
+      this.checkCombatAchievements(world, events);
+    }
 
     if (
       canEmitMatchEnd &&
@@ -307,6 +335,15 @@ export class ArenaScene extends Phaser.Scene {
       this.resultsCountdownMs = RESULTS_TRANSITION_DELAY_MS;
       const winner = world.fighters[world.winnerSlot === "p1" ? 0 : 1];
       const { gameMode, cpuDifficulty } = useAppStore.getState();
+      if (gameMode === "online") {
+        void unlockAchievement("online_challenger");
+        const mySlot = onlineClient.getSnapshot().mySlot;
+        if (mySlot && world.winnerSlot === mySlot) {
+          void unlockAchievement("first_victory");
+        }
+      } else if (gameMode === "local" || (gameMode === "solo" && world.winnerSlot === "p1")) {
+        void unlockAchievement("first_victory");
+      }
       gameBridge.emit("match-ended", {
         winnerSlot: world.winnerSlot,
         winnerName: winner.name,
@@ -324,6 +361,70 @@ export class ArenaScene extends Phaser.Scene {
       if (this.resultsCountdownMs <= 0) {
         this.resultsCountdownMs = null;
         this.scene.start("ResultsScene");
+      }
+    }
+  }
+
+  private applyTrainingRules(world: ArenaWorldState, ticksStepped: number): ArenaWorldState {
+    const [p1, p2] = world.fighters;
+    if (p2.hitstunFrames === 0 && p2.state !== "HITSTUN" && p2.state !== "KNOCKBACK") {
+      this.trainingDummyIdleFrames += ticksStepped;
+    } else {
+      this.trainingDummyIdleFrames = 0;
+    }
+
+    const nextP1Energy =
+      p1.activeAttack === null && p1.energy < 100 ? 100 : p1.energy;
+    const nextP1Health = Math.max(1, p1.health < p1.maxHealth && p1.hitstunFrames === 0 ? p1.maxHealth : p1.health);
+    const shouldRegenDummy = this.trainingDummyIdleFrames >= 90 && p2.health < p2.maxHealth;
+    const nextP2Health = shouldRegenDummy ? p2.maxHealth : Math.max(1, p2.health);
+    const nextP2State = p2.state === "DEFEATED" ? "IDLE" : p2.state;
+    const nextP1State = p1.state === "DEFEATED" ? "IDLE" : p1.state;
+
+    const TRAINING_TIMER_FRAMES = 99 * 60;
+    if (
+      world.roundTimeRemainingFrames === TRAINING_TIMER_FRAMES &&
+      world.roundPhase === "FIGHTING" &&
+      nextP1Energy === p1.energy &&
+      nextP1Health === p1.health &&
+      nextP2Health === p2.health &&
+      nextP1State === p1.state &&
+      nextP2State === p2.state
+    ) {
+      return world;
+    }
+
+    return {
+      ...world,
+      roundPhase: "FIGHTING",
+      roundTimeRemainingFrames: TRAINING_TIMER_FRAMES,
+      winnerSlot: null,
+      fighters: [
+        { ...p1, health: nextP1Health, energy: nextP1Energy, state: nextP1State },
+        { ...p2, health: nextP2Health, state: nextP2State },
+      ],
+    };
+  }
+
+  private checkCombatAchievements(world: ArenaWorldState, events: readonly CombatEvent[]): void {
+    const mySlot = this.isOnlineMode ? (onlineClient.getSnapshot().mySlot ?? "p1") : "p1";
+    for (const event of events) {
+      if (
+        event.kind === "hit" &&
+        event.attackType === "ultimate" &&
+        !event.blocked &&
+        event.attackerSlot === mySlot
+      ) {
+        void unlockAchievement("ultimate_finisher");
+      }
+    }
+    if (world.roundPhase === "ROUND_OVER" || world.roundPhase === "MATCH_OVER") {
+      const roundWinner = world.lastRoundWinner;
+      if (roundWinner === mySlot) {
+        const fighter = world.fighters[mySlot === "p1" ? 0 : 1];
+        if (fighter.health >= fighter.maxHealth) {
+          void unlockAchievement("flawless_round");
+        }
       }
     }
   }

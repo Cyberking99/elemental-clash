@@ -5,6 +5,7 @@ import { gameBridge } from "../game/bridge.js";
 import { getFighterPortraitUrl } from "../game/rendering/fighterSprites.js";
 import { getSharedAudio } from "../game/systems/AudioSystem.js";
 import { toggleMobileFullscreenLandscape } from "../platform/mobileDisplay.js";
+import { AchievementToast } from "./AchievementToast.js";
 import { CharacterSelectOverlay } from "./CharacterSelectOverlay.js";
 import { OnlineLobbyOverlay } from "./OnlineLobbyOverlay.js";
 import { PauseModal } from "./PauseModal.js";
@@ -245,7 +246,12 @@ function MainMenuOverlay() {
 export function HudOverlay() {
   const activeScene = useAppStore((state) => state.activeScene);
   const paused = useAppStore((state) => state.paused);
+  const gameMode = useAppStore((state) => state.gameMode);
+  const debugHitboxes = useAppStore((state) => state.debugHitboxes);
+  const trainingDummyMode = useAppStore((state) => state.trainingDummyMode);
   const setPaused = useAppStore((state) => state.setPaused);
+  const setDebugHitboxes = useAppStore((state) => state.setDebugHitboxes);
+  const setTrainingDummyMode = useAppStore((state) => state.setTrainingDummyMode);
 
   return (
     <>
@@ -287,7 +293,56 @@ export function HudOverlay() {
         </div>
       )}
 
+      {/* Training Dojo quick-control strip (only in Training Mode) */}
+      {activeScene === "ArenaScene" && !paused && gameMode === "training" && (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-start gap-1.5 p-2 sm:p-3"
+          style={{ paddingLeft: "max(8px, env(safe-area-inset-left))" }}
+        >
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg border border-emerald-400/40 bg-zinc-950/80 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-200 backdrop-blur-sm">
+            <span className="px-1 text-emerald-300">DOJO</span>
+            {(["stand", "guard", "cpu"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={blurAfterClick(() => setTrainingDummyMode(mode))}
+                className={`cursor-pointer rounded px-2 py-0.5 transition ${
+                  trainingDummyMode === mode
+                    ? "bg-emerald-400 text-zinc-950"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                {mode === "cpu" ? "Spar" : mode}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={blurAfterClick(() => {
+                const next = !debugHitboxes;
+                setDebugHitboxes(next);
+                gameBridge.emit("toggle-debug-hitboxes", { enabled: next });
+              })}
+              className={`ml-1 cursor-pointer rounded border px-2 py-0.5 transition ${
+                debugHitboxes
+                  ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                  : "border-zinc-700 text-zinc-400 hover:text-white"
+              }`}
+            >
+              Hitboxes {debugHitboxes ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={blurAfterClick(() => gameBridge.emit("reset-arena", undefined))}
+              className="cursor-pointer rounded border border-zinc-700 px-2 py-0.5 text-zinc-300 transition hover:border-amber-400 hover:text-amber-200"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      )}
+
       <TouchControlsOverlay />
+      <AchievementToast />
       <PauseModal />
       <SettingsModal />
     </>

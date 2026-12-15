@@ -1,6 +1,41 @@
 import { og, type Environment, type Player, type ScoreEntry } from "@opengamehq/sdk";
 import type { MatchSummaryPayload } from "@elemental-clash/shared";
 
+export type AchievementKey =
+  | "first_victory"
+  | "flawless_round"
+  | "ultimate_finisher"
+  | "online_challenger";
+
+export interface AchievementDefinition {
+  readonly id: AchievementKey;
+  readonly title: string;
+  readonly description: string;
+}
+
+export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
+  {
+    id: "first_victory",
+    title: "First Victory",
+    description: "Win your first match in Solo, Local, or Online mode.",
+  },
+  {
+    id: "flawless_round",
+    title: "Flawless Round",
+    description: "Win a round without taking any damage.",
+  },
+  {
+    id: "ultimate_finisher",
+    title: "Ultimate Finisher",
+    description: "Unleash and land an Elemental Ultimate attack in combat.",
+  },
+  {
+    id: "online_challenger",
+    title: "Online Challenger",
+    description: "Complete a live Online 1v1 match.",
+  },
+] as const;
+
 export const OPENGAME_MANIFEST = {
   title: "Elemental Clash",
   genre: "fighting",
@@ -14,7 +49,76 @@ export const OPENGAME_MANIFEST = {
       max: 10000,
     },
   ],
+  achievements: ACHIEVEMENT_DEFINITIONS,
 } as const;
+
+const ACHIEVEMENTS_STORAGE_KEY = "elemental-clash-achievements-v1";
+const unlockedAchievements = new Set<AchievementKey>();
+const achievementListeners = new Set<(achievement: AchievementDefinition) => void>();
+
+function loadUnlockedAchievements(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (typeof item === "string") {
+          unlockedAchievements.add(item as AchievementKey);
+        }
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function saveUnlockedAchievements(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      ACHIEVEMENTS_STORAGE_KEY,
+      JSON.stringify(Array.from(unlockedAchievements)),
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+loadUnlockedAchievements();
+
+export function onAchievementUnlocked(
+  listener: (achievement: AchievementDefinition) => void,
+): () => void {
+  achievementListeners.add(listener);
+  return () => achievementListeners.delete(listener);
+}
+
+export function getUnlockedAchievements(): readonly AchievementKey[] {
+  return Array.from(unlockedAchievements);
+}
+
+export async function unlockAchievement(key: AchievementKey): Promise<boolean> {
+  if (unlockedAchievements.has(key)) return false;
+  const def = ACHIEVEMENT_DEFINITIONS.find((a) => a.id === key);
+  if (!def) return false;
+
+  unlockedAchievements.add(key);
+  saveUnlockedAchievements();
+  for (const listener of achievementListeners) {
+    listener(def);
+  }
+
+  if (typeof window !== "undefined" && initializedEnv?.connected) {
+    try {
+      await og.achievements.unlock(key);
+    } catch {
+      // Never block gameplay if platform is offline or in preview
+    }
+  }
+  return true;
+}
 
 export interface PlatformPlayerInfo {
   readonly id: string | null;

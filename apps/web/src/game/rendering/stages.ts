@@ -97,11 +97,45 @@ export const ARENA_STAGES: Record<StageId, ArenaStageDefinition> = {
     centerRingPrimary: 0xa3e635,
     centerRingSecondary: 0xc4b5fd,
   },
+  "volcanic-forge": {
+    id: "volcanic-forge",
+    name: "Volcanic Forge",
+    subtitle: "Molten Obsidian Caldera",
+    elementsTag: "Fire · Earth",
+    bgTextureKey: "arena-volcanic-forge-bg",
+    bgAssetPath: "./assets/arena/volcanic-forge-bg.webp",
+    leftProp: {
+      textureKey: "arena-prop-fire",
+      assetPath: "./assets/arena/fire-brazier.webp",
+      scale: 0.48,
+      glowOffsetY: 196,
+      outerGlowColor: 0xf97316,
+      innerGlowColor: 0xfde047,
+      glowSpeed: 5.5,
+    },
+    rightProp: {
+      textureKey: "arena-prop-earth",
+      assetPath: "./assets/arena/earth-obelisk.webp",
+      scale: 0.52,
+      glowOffsetY: 158,
+      outerGlowColor: 0xf59e0b,
+      innerGlowColor: 0xfef08a,
+      glowSpeed: 3.4,
+    },
+    leftMoteColors: [0xf97316, 0xef4444, 0xfde047],
+    rightMoteColors: [0xf59e0b, 0xfb923c, 0xfef08a],
+    foregroundLeftAccent: 0xf97316,
+    foregroundRightAccent: 0xf59e0b,
+    topScrimAlpha: 0.26,
+    centerRingPrimary: 0xf97316,
+    centerRingSecondary: 0xfbbf24,
+  },
 };
 
 export const ARENA_STAGE_LIST: readonly ArenaStageDefinition[] = [
   ARENA_STAGES.sanctuary,
   ARENA_STAGES["sky-spire"],
+  ARENA_STAGES["volcanic-forge"],
 ];
 
 export function getArenaStage(stageId: StageId): ArenaStageDefinition {

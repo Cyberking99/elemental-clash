@@ -2,7 +2,7 @@
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Elemental Clash",
   "tagline": "2.5D elemental 1v1 fighter — Solo vs CPU, Local 2P & Online Edge Versus",
-  "description": "Elemental Clash is a fast 2.5D elemental 1v1 fighting game with four warriors (Fire, Water, Earth, Air), combos, specials, ultimates, two arenas, adaptive CPU tiers, local 2P, and live online 1v1 rooms.",
+  "description": "Elemental Clash is a fast 2.5D elemental 1v1 fighting game with four warriors (Fire, Water, Earth, Air), combos, specials, ultimates, three arenas, Training Mode, adaptive CPU tiers, local 2P, and live online 1v1 rooms.",
   "genre": "fighting",
   "kind": "game",
   "controls": ["keyboard", "mouse"],
@@ -13,6 +13,28 @@
       "order": "desc",
       "min": 0,
       "max": 10000
+    }
+  ],
+  "achievements": [
+    {
+      "id": "first_victory",
+      "title": "First Victory",
+      "description": "Win your first match in Solo, Local, or Online mode."
+    },
+    {
+      "id": "flawless_round",
+      "title": "Flawless Round",
+      "description": "Win a round without taking any damage."
+    },
+    {
+      "id": "ultimate_finisher",
+      "title": "Ultimate Finisher",
+      "description": "Unleash and land an Elemental Ultimate attack in combat."
+    },
+    {
+      "id": "online_challenger",
+      "title": "Online Challenger",
+      "description": "Complete a live Online 1v1 match."
     }
   ]
 }

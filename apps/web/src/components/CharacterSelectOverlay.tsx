@@ -157,6 +157,7 @@ export function CharacterSelectOverlay() {
   const setSelectedStage = useAppStore((state) => state.setSelectedStage);
 
   const isSolo = gameMode === "solo";
+  const isTraining = gameMode === "training";
   const p1Char = getCharacterDefinition(selected.p1);
   const p2Char = getCharacterDefinition(selected.p2);
   const activeStage = getArenaStage(selectedStage);
@@ -217,7 +218,11 @@ export function CharacterSelectOverlay() {
 
         <div className="text-center">
           <div className="text-[10px] font-black uppercase tracking-[0.32em] text-amber-400">
-            {isSolo ? `Solo Tower · ${cpuDifficulty}` : "Local Versus · 2 Players"} · Best of 3
+            {isTraining
+              ? "Training Dojo · Free Practice"
+              : isSolo
+                ? `Solo Tower · ${cpuDifficulty} · Best of 3`
+                : "Local Versus · 2 Players · Best of 3"}
           </div>
           <h2 className="bg-gradient-to-b from-amber-100 via-amber-300 to-orange-500 bg-clip-text text-2xl sm:text-4xl font-black uppercase tracking-[0.1em] text-transparent">
             SELECT YOUR FIGHTER
@@ -240,10 +245,19 @@ export function CharacterSelectOverlay() {
               type="button"
               onClick={() => setGameMode("local")}
               className={`min-h-8 cursor-pointer rounded-xs px-3 py-1 uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                !isSolo ? "bg-sky-400 text-zinc-950" : "text-zinc-300 hover:text-white"
+                gameMode === "local" ? "bg-sky-400 text-zinc-950" : "text-zinc-300 hover:text-white"
               }`}
             >
               2P
+            </button>
+            <button
+              type="button"
+              onClick={() => setGameMode("training")}
+              className={`min-h-8 cursor-pointer rounded-xs px-3 py-1 uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                isTraining ? "bg-emerald-400 text-zinc-950" : "text-zinc-300 hover:text-white"
+              }`}
+            >
+              Train
             </button>
           </div>
 
@@ -297,7 +311,7 @@ export function CharacterSelectOverlay() {
 
         <div className="lg:col-span-5">
           <FighterFaceOffPanel
-            slotLabel={isSolo ? `CPU · ${cpuDifficulty.toUpperCase()}` : "P2"}
+            slotLabel={isTraining ? "DUMMY · P2" : isSolo ? `CPU · ${cpuDifficulty.toUpperCase()}` : "P2"}
             isP1={false}
             character={p2Char}
           />
